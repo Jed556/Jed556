@@ -1,6 +1,6 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useMotionValue, useAnimationFrame, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useMotionValue, useSpring, useAnimationFrame, useTransform } from 'framer-motion';
 import { useCursor } from '../../context/CursorContext';
 import type { CursorVariant } from '../../context/CursorContext';
 import { useMousePosition } from '../../hooks/useMousePosition';
@@ -85,6 +85,99 @@ function getInteractiveTarget(target: HTMLElement | null): TargetInfo {
   return { isInteractive: false, variant: 'default', element: null };
 }
 
+interface ExtraTouchCursorProps {
+  id: number;
+  initialX: number;
+  initialY: number;
+  radius: number;
+  targetsRef: RefObject<Map<number, { x: number; y: number }>>;
+}
+
+function ExtraTouchCursor({ id, initialX, initialY, radius, targetsRef }: ExtraTouchCursorProps) {
+  const rawX = useMotionValue(initialX);
+  const rawY = useMotionValue(initialY);
+  const x = useSpring(rawX, { damping: 25, stiffness: 400, mass: 0.5 });
+  const y = useSpring(rawY, { damping: 25, stiffness: 400, mass: 0.5 });
+  const wrapperAngle = useMotionValue(0);
+  const tailPath = useMotionValue('');
+  const scaleY = useMotionValue(1);
+  const lastPos = useRef({ x: initialX, y: initialY });
+  const tail = useRef({ angle: 0, middle: 0, end: 0, length: 0 });
+
+  useAnimationFrame((_, delta) => {
+    const target = targetsRef.current.get(id);
+    if (target) {
+      rawX.set(target.x);
+      rawY.set(target.y);
+    }
+    const curX = x.get();
+    const curY = y.get();
+    const dx = curX - lastPos.current.x;
+    const dy = curY - lastPos.current.y;
+    lastPos.current.x = curX;
+    lastPos.current.y = curY;
+
+    const dist = Math.hypot(dx, dy);
+    const vel = delta > 0 ? (dist * 1000) / delta : 0;
+    const speed = vel / REFERENCE_HZ;
+    if (dist > 0.1) {
+      wrapperAngle.set(Math.atan2(dy, dx) * (180 / Math.PI));
+    }
+    scaleY.set(1 - Math.min(speed * 0.02, 0.3));
+    if (vel || tail.current.length) {
+      tailPath.set(updateTailPath(tail.current, wrapperAngle.get(), speed, radius, delta));
+    }
+  });
+
+  return (
+    <motion.div
+      className="cursor-wrapper"
+      style={{ x, y, rotate: wrapperAngle, transformOrigin: '0 0' }}
+    >
+      <motion.div
+        className="cursor-scale-container"
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{
+          scale: [0, 1.25, 1],
+          opacity: [0, 1, 1],
+          transition: {
+            duration: 0.22,
+            times: [0, 0.6, 1],
+            ease: [0.16, 1, 0.3, 1],
+          },
+        }}
+        exit={{
+          scale: [1, 1.25, 0],
+          opacity: [1, 0.9, 0],
+          transition: {
+            duration: 0.28,
+            times: [0, 0.3, 1],
+            ease: 'easeOut',
+          },
+        }}
+      >
+        <motion.div
+          className="custom-cursor"
+          style={{
+            x: '-50%',
+            y: '-50%',
+            width: radius * 2,
+            height: radius * 2,
+            scaleY,
+          }}
+        >
+          <svg className="cursor-tail" aria-hidden="true" width="1" height="1">
+            <motion.path d={tailPath} fill="#fff" />
+          </svg>
+          <svg viewBox="0 0 48 48" className="cursor-morph-svg">
+            <path d={CIRCLE_PATH} fill="#ffffff" />
+          </svg>
+        </motion.div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 export default function CustomCursor() {
   const { variant, setVariant, portalContainer } = useCursor();
   const { x, y, rawX, rawY, velocity, angle } = useMousePosition();
@@ -113,7 +206,7 @@ export default function CustomCursor() {
   const multiTouchResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const multiTouchCooldownUntilRef = useRef(0);
   const primaryTouchIdRef = useRef<number | null>(null);
-  const extraTouchNodesRef = useRef(new Map<number, HTMLDivElement>());
+  const extraTouchTargetsRef = useRef(new Map<number, { x: number; y: number }>());
   const activeTouchCountRef = useRef(0);
   const touchStartPos = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
 
@@ -205,9 +298,12 @@ export default function CustomCursor() {
   useEffect(() => {
     const syncExtraTouches = (touches: TouchList) => {
       const next: Array<{ id: number; x: number; y: number }> = [];
+      extraTouchTargetsRef.current.clear();
       for (let i = 1; i < touches.length; i++) {
         const t = touches[i];
-        next.push({ id: t.identifier ?? i, x: t.clientX, y: t.clientY });
+        const id = t.identifier ?? i;
+        extraTouchTargetsRef.current.set(id, { x: t.clientX, y: t.clientY });
+        next.push({ id, x: t.clientX, y: t.clientY });
       }
       setExtraTouches(next);
     };
@@ -253,6 +349,7 @@ export default function CustomCursor() {
       }
 
       multiTouchCooldownUntilRef.current = 0;
+      extraTouchTargetsRef.current.clear();
       setExtraTouches([]);
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
       setIsTouchDragging(false);
@@ -311,10 +408,7 @@ export default function CustomCursor() {
         if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
         for (let i = 1; i < e.touches.length; i++) {
           const t = e.touches[i];
-          const node = extraTouchNodesRef.current.get(t.identifier ?? i);
-          if (node) {
-            node.style.transform = `translate3d(${t.clientX}px, ${t.clientY}px, 0)`;
-          }
+          extraTouchTargetsRef.current.set(t.identifier ?? i, { x: t.clientX, y: t.clientY });
         }
         setIsTouchDragging(false);
         setVariant('default');
@@ -435,6 +529,7 @@ export default function CustomCursor() {
 
       if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
       multiTouchCooldownUntilRef.current = 0;
+      extraTouchTargetsRef.current.clear();
       setExtraTouches([]);
       primaryTouchIdRef.current = null;
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
@@ -468,6 +563,7 @@ export default function CustomCursor() {
       activeTouchCountRef.current = 0;
       primaryTouchIdRef.current = null;
       multiTouchCooldownUntilRef.current = 0;
+      extraTouchTargetsRef.current.clear();
       setExtraTouches([]);
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
@@ -874,49 +970,14 @@ export default function CustomCursor() {
     </motion.div>
     <AnimatePresence>
       {extraTouches.map(touch => (
-        <div
+        <ExtraTouchCursor
           key={touch.id}
-          className="cursor-wrapper"
-          ref={el => {
-            if (el) extraTouchNodesRef.current.set(touch.id, el);
-            else extraTouchNodesRef.current.delete(touch.id);
-          }}
-          style={{ transform: `translate3d(${touch.x}px, ${touch.y}px, 0)` }}
-        >
-          <motion.div
-            className="cursor-scale-container"
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{
-              scale: [0, 1.25, 1],
-              opacity: [0, 1, 1],
-              transition: {
-                duration: 0.22,
-                times: [0, 0.6, 1],
-                ease: [0.16, 1, 0.3, 1],
-              },
-            }}
-            exit={{
-              scale: [1, 1.25, 0],
-              opacity: [1, 0.9, 0],
-              transition: {
-                duration: 0.28,
-                times: [0, 0.3, 1],
-                ease: 'easeOut',
-              },
-            }}
-          >
-            <div
-              className="custom-cursor"
-              style={{
-                transform: 'translate(-50%, -50%)',
-                width: radius * 2,
-                height: radius * 2,
-                borderRadius: '50%',
-                backgroundColor: '#ffffff',
-              }}
-            />
-          </motion.div>
-        </div>
+          id={touch.id}
+          initialX={touch.x}
+          initialY={touch.y}
+          radius={radius}
+          targetsRef={extraTouchTargetsRef}
+        />
       ))}
     </AnimatePresence>
     </>,
