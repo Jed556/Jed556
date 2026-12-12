@@ -229,7 +229,6 @@ const ScrollIndicator: React.FC<ScrollIndicatorProps> = ({ animationReady = fals
       }}
       data-cursor="pointer"
       aria-label="Scroll to navigate"
-      data-tooltip="Next section"
       style={{
         pointerEvents: shouldShow ? 'auto' : 'none',
         opacity: shouldShow ? 1 : 0,
