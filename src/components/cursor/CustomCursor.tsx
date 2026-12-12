@@ -85,15 +85,34 @@ function getInteractiveTarget(target: HTMLElement | null): TargetInfo {
   return { isInteractive: false, variant: 'default', element: null };
 }
 
+function isPointClickable(clientX: number, clientY: number) {
+  const target = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+  return getInteractiveTarget(target).isInteractive;
+}
+
+interface ExtraTouchTarget {
+  x: number;
+  y: number;
+  clickable: boolean;
+}
+
 interface ExtraTouchCursorProps {
   id: number;
   initialX: number;
   initialY: number;
+  initialClickable: boolean;
   radius: number;
-  targetsRef: RefObject<Map<number, { x: number; y: number }>>;
+  targetsRef: RefObject<Map<number, ExtraTouchTarget>>;
 }
 
-function ExtraTouchCursor({ id, initialX, initialY, radius, targetsRef }: ExtraTouchCursorProps) {
+function ExtraTouchCursor({
+  id,
+  initialX,
+  initialY,
+  initialClickable,
+  radius,
+  targetsRef,
+}: ExtraTouchCursorProps) {
   const rawX = useMotionValue(initialX);
   const rawY = useMotionValue(initialY);
   const x = useSpring(rawX, { damping: 25, stiffness: 400, mass: 0.5 });
@@ -103,12 +122,22 @@ function ExtraTouchCursor({ id, initialX, initialY, radius, targetsRef }: ExtraT
   const scaleY = useMotionValue(1);
   const lastPos = useRef({ x: initialX, y: initialY });
   const tail = useRef({ angle: 0, middle: 0, end: 0, length: 0 });
+  const [clickable, setClickable] = useState(initialClickable);
+  const clickableRef = useRef(initialClickable);
+  const hasInteractedRef = useRef(initialClickable);
+  if (clickable) {
+    hasInteractedRef.current = true;
+  }
 
   useAnimationFrame((_, delta) => {
     const target = targetsRef.current.get(id);
     if (target) {
       rawX.set(target.x);
       rawY.set(target.y);
+      if (target.clickable !== clickableRef.current) {
+        clickableRef.current = target.clickable;
+        setClickable(target.clickable);
+      }
     }
     const curX = x.get();
     const curY = y.get();
@@ -120,12 +149,22 @@ function ExtraTouchCursor({ id, initialX, initialY, radius, targetsRef }: ExtraT
     const dist = Math.hypot(dx, dy);
     const vel = delta > 0 ? (dist * 1000) / delta : 0;
     const speed = vel / REFERENCE_HZ;
-    if (dist > 0.1) {
-      wrapperAngle.set(Math.atan2(dy, dx) * (180 / Math.PI));
-    }
-    scaleY.set(1 - Math.min(speed * 0.02, 0.3));
-    if (vel || tail.current.length) {
-      tailPath.set(updateTailPath(tail.current, wrapperAngle.get(), speed, radius, delta));
+    if (clickableRef.current) {
+      const tilt = x.getVelocity() * 0.012;
+      wrapperAngle.set(Math.max(-12, Math.min(12, tilt)));
+      scaleY.set(1);
+      if (tail.current.length) {
+        tail.current.length = 0;
+        tailPath.set('');
+      }
+    } else {
+      if (dist > 0.1) {
+        wrapperAngle.set(Math.atan2(dy, dx) * (180 / Math.PI));
+      }
+      scaleY.set(1 - Math.min(speed * 0.02, 0.3));
+      if (vel || tail.current.length) {
+        tailPath.set(updateTailPath(tail.current, wrapperAngle.get(), speed, radius, delta));
+      }
     }
   });
 
@@ -158,19 +197,64 @@ function ExtraTouchCursor({ id, initialX, initialY, radius, targetsRef }: ExtraT
       >
         <motion.div
           className="custom-cursor"
+          animate={{
+            width: clickable ? 42 : radius * 2,
+            height: clickable ? 42 : radius * 2,
+          }}
+          transition={{
+            type: 'spring',
+            stiffness: clickable ? 350 : 500,
+            damping: clickable ? 22 : 14,
+            mass: 0.5,
+          }}
           style={{
             x: '-50%',
             y: '-50%',
-            width: radius * 2,
-            height: radius * 2,
             scaleY,
           }}
         >
-          <svg className="cursor-tail" aria-hidden="true" width="1" height="1">
-            <motion.path d={tailPath} fill="#fff" />
-          </svg>
+          {!clickable && (
+            <svg className="cursor-tail" aria-hidden="true" width="1" height="1">
+              <motion.path d={tailPath} fill="#fff" />
+            </svg>
+          )}
           <svg viewBox="0 0 48 48" className="cursor-morph-svg">
-            <path d={CIRCLE_PATH} fill="#ffffff" />
+            <motion.path
+              key={clickable ? 'star-state' : 'circle-state'}
+              inherit={false}
+              fill="#ffffff"
+              initial={{
+                d: clickable
+                  ? CIRCLE_PATH
+                  : (hasInteractedRef.current ? STAR_REST_PATH : CIRCLE_PATH),
+              }}
+              animate={
+                clickable
+                  ? {
+                      d: [STAR_REST_PATH, STAR_STRETCH_PATH, STAR_REST_PATH],
+                    }
+                  : {
+                      d: CIRCLE_PATH,
+                    }
+              }
+              transition={
+                clickable
+                  ? {
+                      d: {
+                        duration: 1.2,
+                        repeat: Infinity,
+                        repeatType: 'loop',
+                        ease: 'easeInOut',
+                      },
+                    }
+                  : {
+                      d: {
+                        duration: 0.22,
+                        ease: [0.16, 1, 0.3, 1],
+                      },
+                    }
+              }
+            />
           </svg>
         </motion.div>
       </motion.div>
@@ -198,7 +282,7 @@ export default function CustomCursor() {
   const [mobileTapState, setMobileTapState] = useState<'hidden' | 'in' | 'out'>('hidden');
   const [tapKey, setTapKey] = useState(0);
   const [isTouchDragging, setIsTouchDragging] = useState(false);
-  const [extraTouches, setExtraTouches] = useState<Array<{ id: number; x: number; y: number }>>([]);
+  const [extraTouches, setExtraTouches] = useState<Array<{ id: number } & ExtraTouchTarget>>([]);
 
   const outTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hiddenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -206,7 +290,7 @@ export default function CustomCursor() {
   const multiTouchResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const multiTouchCooldownUntilRef = useRef(0);
   const primaryTouchIdRef = useRef<number | null>(null);
-  const extraTouchTargetsRef = useRef(new Map<number, { x: number; y: number }>());
+  const extraTouchTargetsRef = useRef(new Map<number, ExtraTouchTarget>());
   const activeTouchCountRef = useRef(0);
   const touchStartPos = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
 
@@ -296,14 +380,28 @@ export default function CustomCursor() {
 
   // Touch handlers for mobile: show on tap with in/out animation, follow finger with desktop physics during swipe
   useEffect(() => {
+    const findTouch = (touches: TouchList, id: number): Touch | null => {
+      for (let i = 0; i < touches.length; i++) {
+        const touch = touches[i];
+        if ((touch.identifier ?? i) === id) return touch;
+      }
+      return null;
+    };
+
     const syncExtraTouches = (touches: TouchList) => {
-      const next: Array<{ id: number; x: number; y: number }> = [];
+      const next: Array<{ id: number } & ExtraTouchTarget> = [];
       extraTouchTargetsRef.current.clear();
-      for (let i = 1; i < touches.length; i++) {
+      for (let i = 0; i < touches.length; i++) {
         const t = touches[i];
         const id = t.identifier ?? i;
-        extraTouchTargetsRef.current.set(id, { x: t.clientX, y: t.clientY });
-        next.push({ id, x: t.clientX, y: t.clientY });
+        if (id === primaryTouchIdRef.current) continue;
+        const entry = {
+          x: t.clientX,
+          y: t.clientY,
+          clickable: isPointClickable(t.clientX, t.clientY),
+        };
+        extraTouchTargetsRef.current.set(id, entry);
+        next.push({ id, ...entry });
       }
       setExtraTouches(next);
     };
@@ -336,14 +434,19 @@ export default function CustomCursor() {
       setIsMobile(true);
       if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
 
-      // Multi-finger gesture (e.g. pinch-to-zoom setup): spawn normal circle cursors per finger.
+      // Multi-finger gesture (e.g. pinch-to-zoom setup): show circle or star per finger, suppress grab hand.
       if (e.touches.length >= 2) {
         if (outTimerRef.current) clearTimeout(outTimerRef.current);
         if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
         if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
         setIsTouchDragging(false);
-        setVariant('default');
-        setMobileTapState('in');
+        const primaryTouch = primaryTouchIdRef.current !== null
+          ? findTouch(e.touches, primaryTouchIdRef.current)
+          : null;
+        setVariant(primaryTouch && isPointClickable(primaryTouch.clientX, primaryTouch.clientY) ? 'pointer' : 'default');
+        if (primaryTouchIdRef.current !== null) {
+          setMobileTapState('in');
+        }
         syncExtraTouches(e.touches);
         return;
       }
@@ -400,18 +503,35 @@ export default function CustomCursor() {
 
     const handleTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 0) return;
-      const touch = e.touches[0];
-      rawX.set(touch.clientX);
-      rawY.set(touch.clientY);
 
-      if (e.touches.length >= 2) {
-        if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
-        for (let i = 1; i < e.touches.length; i++) {
-          const t = e.touches[i];
-          extraTouchTargetsRef.current.set(t.identifier ?? i, { x: t.clientX, y: t.clientY });
+      for (let i = 0; i < e.touches.length; i++) {
+        const t = e.touches[i];
+        const id = t.identifier ?? i;
+        if (id !== primaryTouchIdRef.current) {
+          extraTouchTargetsRef.current.set(id, {
+            x: t.clientX,
+            y: t.clientY,
+            clickable: isPointClickable(t.clientX, t.clientY),
+          });
+        }
+      }
+
+      const touch = primaryTouchIdRef.current !== null
+        ? findTouch(e.touches, primaryTouchIdRef.current)
+        : null;
+      if (touch) {
+        rawX.set(touch.clientX);
+        rawY.set(touch.clientY);
+      }
+
+      if (e.touches.length >= 2 || !touch) {
+        if (e.touches.length >= 2 && multiTouchResumeTimerRef.current) {
+          clearTimeout(multiTouchResumeTimerRef.current);
         }
         setIsTouchDragging(false);
-        setVariant('default');
+        if (e.touches.length >= 2) {
+          setVariant(touch && isPointClickable(touch.clientX, touch.clientY) ? 'pointer' : 'default');
+        }
         return;
       }
 
@@ -478,28 +598,55 @@ export default function CustomCursor() {
     const handleTouchEnd = (e: TouchEvent) => {
       const prevTouchCount = activeTouchCountRef.current;
       activeTouchCountRef.current = e.touches.length;
-      if (outTimerRef.current) clearTimeout(outTimerRef.current);
-      if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+      const primaryStillDown = primaryTouchIdRef.current !== null && findTouch(e.touches, primaryTouchIdRef.current) !== null;
+      const primaryJustLifted = primaryTouchIdRef.current !== null && !primaryStillDown;
+
+      if (primaryJustLifted) {
+        primaryTouchIdRef.current = null;
+        if (outTimerRef.current) clearTimeout(outTimerRef.current);
+        if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+        if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+        if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
+        setIsTouchDragging(false);
+
+        if (isSwipingRef.current) {
+          outTimerRef.current = setTimeout(() => {
+            setMobileTapState('out');
+            hiddenTimerRef.current = setTimeout(() => {
+              setMobileTapState('hidden');
+              setVariant('default');
+              isSwipingRef.current = false;
+            }, 350);
+          }, 50);
+        } else {
+          const holdDuration = Date.now() - touchStartPos.current.time;
+          const remainingTapTime = Math.max(0, 550 - holdDuration);
+          outTimerRef.current = setTimeout(() => {
+            setMobileTapState('out');
+            hiddenTimerRef.current = setTimeout(() => {
+              setMobileTapState('hidden');
+              setVariant('default');
+            }, 350);
+          }, remainingTapTime);
+        }
+      }
 
       if (e.touches.length > 0) {
         syncExtraTouches(e.touches);
-        const first = e.touches[0];
-        const firstId = first.identifier ?? 0;
-        if (firstId !== primaryTouchIdRef.current) {
-          primaryTouchIdRef.current = firstId;
-          snapPrimary(first.clientX, first.clientY);
-        }
-        if (e.touches.length === 1) {
+        if (e.touches.length === 1 && primaryStillDown) {
+          const first = e.touches[0];
+          if (outTimerRef.current) clearTimeout(outTimerRef.current);
+          if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+          if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
           touchStartPos.current = { x: first.clientX, y: first.clientY, time: Date.now() };
           isSwipingRef.current = false;
-          if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
           setIsTouchDragging(false);
           if (prevTouchCount >= 2) {
             setVariant('default');
             multiTouchCooldownUntilRef.current = Date.now() + 260;
             if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
             multiTouchResumeTimerRef.current = setTimeout(() => {
-              if (activeTouchCountRef.current !== 1) return;
+              if (activeTouchCountRef.current !== 1 || primaryTouchIdRef.current === null) return;
               const cx = rawX.get();
               const cy = rawY.get();
               const target = document.elementFromPoint(cx, cy) as HTMLElement | null;
@@ -531,32 +678,8 @@ export default function CustomCursor() {
       multiTouchCooldownUntilRef.current = 0;
       extraTouchTargetsRef.current.clear();
       setExtraTouches([]);
-      primaryTouchIdRef.current = null;
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
       setIsTouchDragging(false);
-
-      if (isSwipingRef.current) {
-        // User was swiping: immediately trigger the distinct out animation
-        outTimerRef.current = setTimeout(() => {
-          setMobileTapState('out');
-          hiddenTimerRef.current = setTimeout(() => {
-            setMobileTapState('hidden');
-            setVariant('default');
-            isSwipingRef.current = false;
-          }, 350);
-        }, 50);
-      } else {
-        // Stationary tap: preserve the existing tap timing (~550ms total from touchstart)
-        const holdDuration = Date.now() - touchStartPos.current.time;
-        const remainingTapTime = Math.max(0, 550 - holdDuration);
-        outTimerRef.current = setTimeout(() => {
-          setMobileTapState('out');
-          hiddenTimerRef.current = setTimeout(() => {
-            setMobileTapState('hidden');
-            setVariant('default');
-          }, 350);
-        }, remainingTapTime);
-      }
     };
 
     const handleTouchCancel = () => {
@@ -975,6 +1098,7 @@ export default function CustomCursor() {
           id={touch.id}
           initialX={touch.x}
           initialY={touch.y}
+          initialClickable={touch.clickable}
           radius={radius}
           targetsRef={extraTouchTargetsRef}
         />

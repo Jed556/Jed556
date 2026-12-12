@@ -22,15 +22,25 @@ export function useMousePosition(springConfig = { damping: 25, stiffness: 400, m
   
   const lastX = useRef(-100);
   const lastY = useRef(-100);
+  const activeTouchId = useRef<number | null>(null);
   const requestRef = useRef<number>(0);
 
   useEffect(() => {
     let lastTouchTime = 0;
 
+    const findTouch = (touches: TouchList, id: number): Touch | null => {
+      for (let i = 0; i < touches.length; i++) {
+        const touch = touches[i];
+        if ((touch.identifier ?? i) === id) return touch;
+      }
+      return null;
+    };
+
     const handleTouchStart = (e: TouchEvent) => {
       lastTouchTime = Date.now();
-      if (e.touches.length > 0) {
+      if (activeTouchId.current === null && e.touches.length === 1) {
         const touch = e.touches[0];
+        activeTouchId.current = touch.identifier ?? 0;
         // Snap springs immediately on new touch down so there's no cross-screen fling
         if (typeof (x as any).jump === 'function') {
           (x as any).jump(touch.clientX);
@@ -49,10 +59,22 @@ export function useMousePosition(springConfig = { damping: 25, stiffness: 400, m
 
     const handleTouchMove = (e: TouchEvent) => {
       lastTouchTime = Date.now();
-      if (e.touches.length > 0) {
-        rawX.set(e.touches[0].clientX);
-        rawY.set(e.touches[0].clientY);
+      if (activeTouchId.current === null) return;
+      const touch = findTouch(e.touches, activeTouchId.current);
+      if (touch) {
+        rawX.set(touch.clientX);
+        rawY.set(touch.clientY);
       }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (activeTouchId.current !== null && !findTouch(e.touches, activeTouchId.current)) {
+        activeTouchId.current = null;
+      }
+    };
+
+    const handleTouchCancel = () => {
+      activeTouchId.current = null;
     };
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -84,6 +106,8 @@ export function useMousePosition(springConfig = { damping: 25, stiffness: 400, m
 
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchCancel, { passive: true });
     window.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseenter', handleMouseEnter);
 
@@ -115,6 +139,8 @@ export function useMousePosition(springConfig = { damping: 25, stiffness: 400, m
     return () => {
       window.removeEventListener('touchstart', handleTouchStart);
       window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchCancel);
       window.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseenter', handleMouseEnter);
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
