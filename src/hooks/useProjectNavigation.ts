@@ -9,14 +9,28 @@ interface Viewer {
   direction: number;
   transitionId: number;
   covered: boolean;
+  imageOpen: boolean;
 }
 
 function pageCount(project: FlatProject) {
   return project.fullResPreviews?.length ?? project.previews?.length ?? 0;
 }
 
-function openViewer(project: FlatProject, currentIndex = 0): Viewer {
-  return { project, currentIndex, direction: 1, transitionId: 0, covered: false };
+function isImageSlide(project: FlatProject, index: number) {
+  const previews = project.fullResPreviews ?? project.previews ?? [];
+  const src = previews[index];
+  return Boolean(src) && !/\.(mp4|webm|ogg)$/i.test(src) && !src.includes('youtube.com') && !src.includes('youtu.be');
+}
+
+function openViewer(project: FlatProject, currentIndex = 0, imageOpen = false): Viewer {
+  return {
+    project,
+    currentIndex,
+    direction: 1,
+    transitionId: 0,
+    covered: false,
+    imageOpen: imageOpen && isImageSlide(project, currentIndex),
+  };
 }
 
 function readViewer(): Viewer | null {
@@ -28,7 +42,7 @@ function readViewer(): Viewer | null {
   if (!project) return null;
   const value = params.get('p') ?? '';
   const page = /^\d+$/.test(value) ? Number(value) : 1;
-  return openViewer(project, page >= 1 && page <= pageCount(project) ? page - 1 : 0);
+  return openViewer(project, page >= 1 && page <= pageCount(project) ? page - 1 : 0, params.has('v'));
 }
 
 function writeHash(viewer: Viewer | null, mode: 'push' | 'replace') {
@@ -36,7 +50,7 @@ function writeHash(viewer: Viewer | null, mode: 'push' | 'replace') {
   if (viewer && hash === '#3') {
     const params = new URLSearchParams({ id: viewer.project.id });
     if (pageCount(viewer.project) > 1) params.set('p', String(viewer.currentIndex + 1));
-    hash += `?${params}`;
+    hash += `?${params}${viewer.imageOpen ? '&v' : ''}`;
   }
   if (window.location.hash !== hash) {
     if (mode === 'push') window.history.pushState(window.history.state, '', hash);
@@ -53,6 +67,7 @@ function move(viewer: Viewer, step: number): Viewer {
     direction: Math.sign(step),
     // A wrapped slide may still be exiting when we reach it again.
     transitionId: viewer.transitionId + 1,
+    imageOpen: false,
   };
 }
 
@@ -78,7 +93,7 @@ export function useProjectNavigation() {
       // Normalize deep links without creating another stop or dropping Forward.
       writeHash(next, 'replace');
       setViewer(current => current && next?.project === current.project
-        ? move(current, next.currentIndex - current.currentIndex)
+        ? { ...move(current, next.currentIndex - current.currentIndex), imageOpen: next.imageOpen }
         : next);
     };
 
@@ -102,6 +117,14 @@ export function useProjectNavigation() {
       if (!viewer) return;
       const next = move(viewer, step);
       writeHash(next, 'replace');
+      setViewer(next);
+    },
+    setImageOpen: (open: boolean) => {
+      if (!viewer) return;
+      const imageOpen = open && isImageSlide(viewer.project, viewer.currentIndex);
+      if (viewer.imageOpen === imageOpen) return;
+      const next = { ...viewer, imageOpen };
+      writeHash(next, 'push');
       setViewer(next);
     },
     onCovered: () => setViewer(current => current && current.project === viewer?.project && !current.covered

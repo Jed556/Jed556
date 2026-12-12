@@ -12,7 +12,10 @@ interface ProjectModalProps {
   currentIndex: number;
   direction: number;
   transitionId: number;
+  covered: boolean;
+  imageOpen: boolean;
   moveSlide: (step: number) => void;
+  setImageOpen: (open: boolean) => void;
   onCovered: () => void;
   onClose: () => void;
 }
@@ -21,7 +24,17 @@ const NO_PREVIEWS: string[] = [];
 const isVideo = (src: string) => /\.(mp4|webm|ogg)$/i.test(src);
 const isYouTube = (src: string) => src.includes('youtube.com') || src.includes('youtu.be');
 
-function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt: string }) {
+interface SlideImageProps {
+  src: string;
+  preview?: string;
+  alt: string;
+  covered: boolean;
+  imageOpen: boolean;
+  onImageOpenChange: (open: boolean) => void;
+}
+
+function SlideImage({ src, preview, alt, covered, imageOpen, onImageOpenChange }: SlideImageProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const [previewRatio, setPreviewRatio] = useState<number>();
   const [fullRatio, setFullRatio] = useState<number>();
@@ -40,11 +53,18 @@ function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt:
     return () => { active = false; };
   }, [src]);
 
+  useEffect(() => {
+    if (!imageOpen || !isPresent || !covered || !ratio || origin) return;
+    const visible = trigger.current?.querySelector<HTMLImageElement>('img:not([hidden])');
+    if (visible?.naturalWidth) setOrigin(visible);
+  }, [imageOpen, isPresent, covered, ratio, origin]);
+
   // Match THREE.TextureLoader's CORS mode to reuse the gallery's cached
   // image, then swap in the full-size element once it has decoded.
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         className="modal-image-trigger"
         style={{ '--ratio': ratio } as React.CSSProperties}
@@ -53,7 +73,10 @@ function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt:
         disabled={!isPresent || !ratio}
         onClick={event => {
           const visible = event.currentTarget.querySelector<HTMLImageElement>('img:not([hidden])');
-          if (visible?.naturalWidth) setOrigin(visible);
+          if (visible?.naturalWidth) {
+            setOrigin(visible);
+            onImageOpenChange(true);
+          }
         }}
       >
         {!fullRatio && preview && preview !== src && (
@@ -77,10 +100,14 @@ function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt:
       </button>
       {origin && isPresent && (
         <ImageViewer
+          open={imageOpen}
           origin={origin}
           src={fullRatio ? src : origin.src}
           alt={alt}
-          onClose={() => setOrigin(null)}
+          onClose={userInitiated => {
+            setOrigin(null);
+            if (userInitiated) onImageOpenChange(false);
+          }}
         />
       )}
     </>
@@ -88,7 +115,7 @@ function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt:
 }
 
 export const ProjectModal: React.FC<ProjectModalProps> = ({
-  project, currentIndex, direction, transitionId, moveSlide, onCovered, onClose,
+  project, currentIndex, direction, transitionId, covered, imageOpen, moveSlide, setImageOpen, onCovered, onClose,
 }) => {
   const previews = project.fullResPreviews ?? project.previews ?? NO_PREVIEWS;
   
@@ -314,6 +341,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                       src={currentMedia}
                       preview={project.previews?.[currentIndex]}
                       alt={project.name}
+                      covered={covered}
+                      imageOpen={imageOpen}
+                      onImageOpenChange={setImageOpen}
                     />
                   )}
                 </motion.div>

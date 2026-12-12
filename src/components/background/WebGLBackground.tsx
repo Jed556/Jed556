@@ -297,7 +297,7 @@ const Scene = React.memo(function Scene({ projectOpen, covered, openProject }: {
 });
 
 const WebGLBackground: React.FC = () => {
-  const { viewer, openProject, closeProject, moveSlide, onCovered } = useProjectNavigation();
+  const { viewer, openProject, closeProject, moveSlide, setImageOpen, onCovered } = useProjectNavigation();
   const projectOpen = viewer !== null;
 
   React.useEffect(() => {
@@ -314,6 +314,7 @@ const WebGLBackground: React.FC = () => {
             key={viewer.project.id}
             {...viewer}
             moveSlide={moveSlide}
+            setImageOpen={setImageOpen}
             onCovered={onCovered}
             onClose={closeProject}
           />

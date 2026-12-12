@@ -1,13 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import { useCursor } from '../../../context/CursorContext';
 import './ImageViewer.css';
 
 interface ImageViewerProps {
+  open: boolean;
   origin: HTMLImageElement;
   src: string;
   alt: string;
-  onClose: () => void;
+  onClose: (userInitiated: boolean) => void;
 }
 
 const FIT = { scale: 1, x: 0, y: 0 };
@@ -24,7 +25,7 @@ function limitPan(offset: number, size: number, viewport: number) {
   return clamp(offset, -limit, limit);
 }
 
-export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
+export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -168,7 +169,7 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
     else zoom(factor);
   }
 
-  function close() {
+  function close(userInitiated = true) {
     if (closingRef.current) return;
     closingRef.current = true;
     setGrabbing(false);
@@ -180,7 +181,7 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
       dest.width === 0 ||
       dest.height === 0
     ) {
-      onClose();
+      onClose(userInitiated);
       return;
     }
 
@@ -192,7 +193,7 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
     photo.style.transform = 'none';
     const base = photo.getBoundingClientRect();
     if (base.width === 0) {
-      onClose();
+      onClose(userInitiated);
       return;
     }
 
@@ -227,9 +228,16 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
     setView(FIT);
     setClosing(true);
     anim.finished.catch(() => {}).finally(() => {
-      if (mountedRef.current) onClose();
+      if (mountedRef.current) onClose(userInitiated);
     });
   }
+
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    if (!open) closeRef.current(false);
+  }, [open]);
 
   return (
     <dialog
@@ -238,7 +246,7 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
       aria-label={`Enlarged ${alt} image`}
       onCancel={event => {
         event.preventDefault();
-        close();
+        close(true);
       }}
       onKeyDown={event => {
         // Let the native dialog handle Escape before the project underneath.
@@ -262,7 +270,7 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
           if (pointers.current.size === 0) setGrabbing(false);
         }}
         onClick={event => {
-          if (!moved.current && event.target === event.currentTarget) close();
+          if (!moved.current && event.target === event.currentTarget) close(true);
         }}
       >
         <img
@@ -279,7 +287,7 @@ export function ImageViewer({ origin, src, alt, onClose }: ImageViewerProps) {
           } as React.CSSProperties}
         />
       </div>
-      <button type="button" className="image-viewer-close" aria-label="Close image" onClick={close}>
+      <button type="button" className="image-viewer-close" aria-label="Close image" onClick={() => close(true)}>
         <X />
       </button>
       <div className="image-viewer-controls" role="group" aria-label="Image zoom">
