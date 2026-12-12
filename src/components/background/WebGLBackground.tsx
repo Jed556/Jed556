@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ProjectModal } from '../sections/Section3/ProjectModal';
-import { flatProjects } from '../../data/projects';
+import { useProjectNavigation } from '../../hooks/useProjectNavigation';
 import { projectModalState } from '../../utils/projectModalState';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment } from '@react-three/drei';
@@ -254,68 +254,67 @@ const FrostedBackground = () => {
   );
 };
 
-const WebGLBackground: React.FC = () => {
+// Carousel page changes only affect the overlay.
+const Scene = React.memo(function Scene({ projectOpen, covered, openProject }: {
+  projectOpen: boolean;
+  covered: boolean;
+  openProject: (index: number) => void;
+}) {
   const { dpr } = useQuality();
-  const [viewer, setViewer] = React.useState<{ index: number; covered: boolean } | null>(null);
-  const projectOpen = viewer !== null;
 
-  const openProject = (index: number) => setViewer({ index, covered: false });
-  const closeProject = () => setViewer(null);
+  return (
+    <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 0, background: '#ffffff' }}>
+      <Canvas frameloop={covered ? 'demand' : 'always'} camera={{ position: [0, 0, 15], fov: 40, near: 0.01 }} dpr={dpr}>
+        <FrostedBackground />
+        <GlobalStars />
+
+        <CameraRig />
+        <Environment preset="city" />
+        <RefractionManager />
+
+        {/* Render Section 1 (Index 0) */}
+        <React.Suspense fallback={null}>
+          <Section13D />
+        </React.Suspense>
+
+        {/* Render Scene 2 (Index 1) */}
+        <Section2 />
+
+        {/* Render Scene 3 (Index 2) */}
+        <Section3
+          projectOpen={projectOpen}
+          onOpenProject={openProject}
+        />
+
+        {/* Render Scene 4 (Index 3) */}
+        <Section4 />
+
+        {/* Render Scene 5 (Index 4) */}
+        <Section5 />
+      </Canvas>
+    </div>
+  );
+});
+
+const WebGLBackground: React.FC = () => {
+  const { viewer, openProject, closeProject, moveSlide, onCovered } = useProjectNavigation();
+  const projectOpen = viewer !== null;
 
   React.useEffect(() => {
     projectModalState.setOpen(projectOpen);
     return () => projectModalState.setOpen(false);
   }, [projectOpen]);
 
-  React.useEffect(() => {
-    if (!projectOpen) return;
-    const closeOnNavigate = () => {
-      if (scrollManager.currentSection !== 2 || Math.abs(scrollManager.scrollValue - 2) > 0.4) {
-        setViewer(null);
-      }
-    };
-    scrollManager.addEventListener('scrollUpdate', closeOnNavigate);
-    return () => scrollManager.removeEventListener('scrollUpdate', closeOnNavigate);
-  }, [projectOpen]);
-
   return (
     <>
-      <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 0, background: '#ffffff' }}>
-        <Canvas frameloop={viewer?.covered ? 'demand' : 'always'} camera={{ position: [0, 0, 15], fov: 40, near: 0.01 }} dpr={dpr}>
-          <FrostedBackground />
-          <GlobalStars />
-
-          <CameraRig />
-          <Environment preset="city" />
-          <RefractionManager />
-
-          {/* Render Section 1 (Index 0) */}
-          <React.Suspense fallback={null}>
-            <Section13D />
-          </React.Suspense>
-
-          {/* Render Scene 2 (Index 1) */}
-          <Section2 />
-
-          {/* Render Scene 3 (Index 2) */}
-          <Section3
-            projectOpen={projectOpen}
-            onOpenProject={openProject}
-          />
-
-          {/* Render Scene 4 (Index 3) */}
-          <Section4 />
-
-          {/* Render Scene 5 (Index 4) */}
-          <Section5 />
-        </Canvas>
-      </div>
+      <Scene projectOpen={projectOpen} covered={!!viewer?.covered} openProject={openProject} />
       <AnimatePresence>
         {viewer && (
           <ProjectModal
-            key={viewer.index}
-            project={flatProjects[viewer.index]}
-            onCovered={() => setViewer(current => current === viewer ? { ...current, covered: true } : current)}
+            key={viewer.project.id}
+            {...viewer}
+            moveSlide={moveSlide}
+            onCovered={onCovered}
             onClose={closeProject}
           />
         )}

@@ -34,6 +34,12 @@ This branch is a personal portfolio and projects site built with React, TypeScri
 
 Available npm scripts are declared in `package.json` (`dev`, `build`, `preview`, `lint`).
 
+## Sharing a project
+
+Open a project in Section 3 and copy the address bar URL. A link ending in `#3?id=amp&p=2` opens Auto MIDI Player on its second slide. Missing or invalid page numbers open the first slide. Single-page projects use just the ID, as in `#3?id=thesisflow`.
+
+Give each new project a unique, stable `id` in `src/data/projects.ts` so links survive renaming and reordering.
+
 ## Project structure (important files/folders)
 - `src/` — application source: components, pages, assets, hooks, and utils. The React entry is `main.tsx` / `App.tsx`.
 - `public/` — static assets (fonts, icons, project screenshots used by the site).

@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- Open /tests/project-carousel.html on the Vite dev server. -->
+<meta charset="utf-8">
+<title>Project carousel loading and navigation test</title>
+<style>
+  #fixture { --cinematic-top: 40px; --cinematic-bottom: 40px; }
+  #fixture * { box-sizing: border-box; }
+</style>
+<div id="fixture"></div>
+<output>Running…</output>
+<script type="module">
+  import { createElement } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { flushSync } from 'react-dom';
+  import { flatProjects } from '../src/data/projects.ts';
+  import { useProjectNavigation } from '../src/hooks/useProjectNavigation.ts';
+  import { scrollManager } from '../src/utils/ScrollManager.ts';
+  import { ProjectModal } from '../src/components/sections/Section3/ProjectModal.tsx';
+
+  const project = flatProjects.find(p => p.name === 'AMP: Auto MIDI Player');
+  const [first, second, third, last] = project.fullResPreviews;
+  const fixture = document.querySelector('#fixture');
+  const result = document.querySelector('output');
+  const root = createRoot(fixture);
+  const click = label => flushSync(() => fixture.querySelector(`[aria-label="${label}"]`).click());
+  const imageFor = src => fixture.querySelector(`img[src="${src}"]`);
+  const visible = src => imageFor(src)?.checkVisibility();
+  const decode = HTMLImageElement.prototype.decode;
+  const started = new Set();
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+
+  function Gallery() {
+    const { viewer, openProject, closeProject, moveSlide, onCovered } = useProjectNavigation();
+    if (!viewer) return createElement('button', {
+      'aria-label': 'Open SERVE', onClick: () => openProject(flatProjects.find(p => p.id === 'serve').flatIndex),
+    });
+    return createElement(ProjectModal, {
+      key: viewer.project.id, ...viewer, onClose: closeProject, moveSlide, onCovered,
+    });
+  }
+
+  const checkHash = hash => until(() => location.hash === hash, 'Expected ' + hash + ', got ' + location.hash);
+
+  async function until(condition, message) {
+    const deadline = performance.now() + 3000;
+    while (!condition()) {
+      if (performance.now() > deadline) throw new Error(message);
+      await new Promise(requestAnimationFrame);
+    }
+  }
+
+  try {
+    const ids = flatProjects.map(p => p.id);
+    if (ids.some(id => !id) || new Set(ids).size !== ids.length) {
+      throw new Error('Every project needs a unique link ID');
+    }
+
+    // Section 3 loads these images as textures before opening the overlay.
+    await Promise.all(project.previews.map(src => {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = src;
+      return image.decode();
+    }));
+
+    // Hold one full-size decode open even on a fast local connection.
+    HTMLImageElement.prototype.decode = async function () {
+      const src = this.getAttribute('src');
+      started.add(src);
+      await decode.call(this);
+      if (src === second) await delayed;
+    };
+    location.hash = '#3?id=amp';
+    await until(() => scrollManager.currentSection === 2, 'Section 3 did not open');
+    flushSync(() => root.render(createElement(Gallery)));
+    await checkHash('#3?id=amp&p=1');
+    await until(() => visible(first), 'First slide did not appear');
+    await until(() => started.has(second) && started.has(last), 'Both neighbors should preload');
+    if (started.has(third)) throw new Error('Unrelated slides should not preload');
+
+    click('Next preview');
+    await checkHash('#3?id=amp&p=2');
+    await until(() => !visible(first), 'First slide did not exit');
+    const preview = imageFor(project.previews[1]);
+    if (!preview?.checkVisibility() || !preview.complete || !preview.naturalWidth || visible(second)) {
+      throw new Error('Exposed an incomplete slide');
+    }
+    click('Previous preview');
+    await checkHash('#3?id=amp&p=1');
+    await until(() => visible(first) && !visible(project.previews[1]), 'Could not go back during decode');
+    release();
+    await new Promise(requestAnimationFrame);
+    if (!visible(first) || visible(second)) throw new Error('Late decode replaced the current slide');
+    click('Show preview 4');
+    await checkHash('#3?id=amp&p=4');
+    click('Next preview');
+    await checkHash('#3?id=amp&p=1');
+    click('Show preview 2');
+    await checkHash('#3?id=amp&p=2');
+    await until(() => visible(second) && !visible(project.previews[1]), 'Full image did not replace preview');
+
+    // Wrap before the previous copy of the same slide has finished exiting.
+    const pair = flatProjects.find(p => p.name === 'SERVE');
+    click('Close project');
+    await checkHash('#3');
+    click('Open SERVE');
+    await checkHash('#3?id=serve&p=1');
+    for (const direction of [1, -1]) {
+      const label = direction === 1 ? 'Next preview' : 'Previous preview';
+      let incoming;
+      for (const index of [1, 0]) {
+        const before = new Set(fixture.querySelectorAll('.modal-media-inner'));
+        click(label);
+        incoming = [...fixture.querySelectorAll('.modal-media-inner')].find(el => !before.has(el));
+        if (!incoming?.querySelector(`img[src="${pair.fullResPreviews[index]}"]`)) {
+          throw new Error(label + ' should start a fresh slide on wraparound');
+        }
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const x = new DOMMatrix(getComputedStyle(incoming).transform).m41;
+          if (x * direction >= 0) throw new Error(label + ' entered from the wrong side');
+        }
+        await new Promise(requestAnimationFrame);
+      }
+      let previousDistance = Infinity;
+      await until(() => {
+        const distance = -direction * new DOMMatrix(getComputedStyle(incoming).transform).m41;
+        if (distance < -0.1 || distance > previousDistance + 0.1) {
+          throw new Error(label + ' overshot or reversed before settling');
+        }
+        previousDistance = distance;
+        return Math.abs(distance) < 0.1 && fixture.querySelectorAll('.modal-media-inner').length === 1;
+      }, 'Carousel did not settle at the center');
+    }
+    location.hash = '#3?id=amp&p=3';
+    await until(() => visible(third), 'Link did not open the requested page');
+    scrollManager.dispatchEvent(new Event('scrollUpdate'));
+    await checkHash('#3?id=amp&p=3');
+    location.hash = '#3?id=amp&p=99';
+    await checkHash('#3?id=amp&p=1');
+    await until(() => visible(first), 'Invalid page did not return to the first slide');
+    location.hash = '#3?id=thesisflow&p=2';
+    await checkHash('#3?id=thesisflow');
+    await until(() => fixture.querySelector('.modal-title')?.textContent === 'ThesisFlow',
+      'Single-page link did not open');
+    location.hash = '#3?id=missing';
+    await checkHash('#3');
+    await until(() => !fixture.querySelector('.modal-overlay'), 'Unknown project left the overlay open');
+    click('Open SERVE');
+    await checkHash('#3?id=serve&p=1');
+    scrollManager.setSection(3);
+    await checkHash('#4');
+    await until(() => !fixture.querySelector('.modal-overlay'), 'Leaving Section 3 kept the overlay open');
+    result.textContent = 'Passed';
+  } catch (error) {
+    result.textContent = error.message;
+    throw error;
+  } finally {
+    release();
+    HTMLImageElement.prototype.decode = decode;
+    root.unmount();
+  }
+</script>

@@ -6,7 +6,7 @@ export interface MouseMotionValues {
   y: MotionValue<number>;
   rawX: MotionValue<number>;
   rawY: MotionValue<number>;
-  velocity: MotionValue<number>;
+  velocity: MotionValue<number>; // CSS pixels per second
   angle: MotionValue<number>;
 }
 
@@ -87,17 +87,20 @@ export function useMousePosition(springConfig = { damping: 25, stiffness: 400, m
     window.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseenter', handleMouseEnter);
 
-    const updateVelocity = () => {
+    let lastTime: number | undefined;
+    const updateVelocity = (time: number) => {
       const currentX = x.get();
       const currentY = y.get();
       
       const dx = currentX - lastX.current;
       const dy = currentY - lastY.current;
       
-      const vel = Math.sqrt(dx * dx + dy * dy);
-      velocity.set(vel);
+      const elapsed = lastTime === undefined ? 0 : time - lastTime;
+      lastTime = time;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      velocity.set(elapsed > 0 ? distance * 1000 / elapsed : 0);
       
-      if (vel > 0.1) {
+      if (distance > 0.1) {
         angle.set(Math.atan2(dy, dx) * (180 / Math.PI));
       }
       

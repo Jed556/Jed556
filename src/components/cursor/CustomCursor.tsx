@@ -3,7 +3,11 @@ import { motion, useMotionValue, useAnimationFrame, useTransform } from 'framer-
 import { useCursor } from '../../context/CursorContext';
 import type { CursorVariant } from '../../context/CursorContext';
 import { useMousePosition } from '../../hooks/useMousePosition';
+import { updateTailPath } from './cursorTail';
 import './CustomCursor.css';
+
+// Keep the original 144 Hz sensitivity at any refresh rate.
+const REFERENCE_HZ = 144;
 
 // Exact 8-segment cubic bezier paths for seamless mathematical morphing:
 // All paths share the identical command structure (M ... C ... C ... C ... C ... C ... C ... C ... C ... Z)
@@ -148,19 +152,32 @@ export default function CustomCursor() {
   const wrapperX = useMotionValue(-100);
   const wrapperY = useMotionValue(-100);
   const wrapperAngle = useMotionValue(0);
+  const tailPath = useMotionValue('');
+  const tail = useRef({ angle: 0, middle: 0, end: 0, length: 0 });
+  const radius = isMobile ? 9 : 6;
 
   const isSwipingRef = useRef(false);
 
-  useAnimationFrame(() => {
+  useAnimationFrame((_, delta) => {
     wrapperX.set(x.get());
     wrapperY.set(y.get());
 
-    // In clickable star form or scroll indicator, keep cursor upright (0 deg)
-    // In default circle form, rotate with velocity angle so the jelly tail trails smoothly behind
-    if (isClickable || variant === 'scroll-y' || variant === 'scroll-x') {
-      wrapperAngle.set(0);
+    if (isClickable && !isMobile) {
+      // Use the spring's horizontal speed so the star eases upright as it stops.
+      const tilt = x.getVelocity() * 0.012;
+      wrapperAngle.set(Math.max(-12, Math.min(12, tilt)));
     } else {
-      wrapperAngle.set(angle.get());
+      wrapperAngle.set(variant === 'default' ? angle.get() : 0);
+    }
+
+    if (variant !== 'default' || isOffscreen) {
+      if (tail.current.length) {
+        tail.current.length = 0;
+        tailPath.set('');
+      }
+    } else if (velocity.get() || tail.current.length) {
+      const speed = velocity.get() / REFERENCE_HZ;
+      tailPath.set(updateTailPath(tail.current, angle.get(), speed, radius, delta));
     }
   });
 
@@ -185,6 +202,8 @@ export default function CustomCursor() {
       wrapperX.set(tapX);
       wrapperY.set(tapY);
       wrapperAngle.set(0);
+      tail.current.length = 0;
+      tailPath.set('');
       rawX.set(tapX);
       rawY.set(tapY);
       if (typeof (x as any).jump === 'function') {
@@ -326,7 +345,7 @@ export default function CustomCursor() {
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
     };
-  }, [setVariant, x, y, rawX, rawY, velocity, wrapperX, wrapperY, wrapperAngle]);
+  }, [setVariant, x, y, rawX, rawY, velocity, wrapperX, wrapperY, wrapperAngle, tailPath]);
 
   // Desktop mouse offscreen handling
   useEffect(() => {
@@ -424,8 +443,8 @@ export default function CustomCursor() {
 
   const variants = {
     default: {
-      width: isMobile ? 18 : 12,
-      height: isMobile ? 18 : 12,
+      width: radius * 2,
+      height: radius * 2,
       backgroundColor: 'transparent',
       border: '0px solid transparent',
       opacity: 1,
@@ -478,11 +497,7 @@ export default function CustomCursor() {
     }
   };
 
-  const scaleY = useTransform(velocity, (v) => isClickable ? 1 : 1 - Math.min(v * 0.02, 0.3));
-  // The jelly tail is completely removed (width 0px) when in star form or scroll modes
-  const tailWidth = useTransform(velocity, (v) =>
-    isClickable || variant !== 'default' ? '0px' : `${Math.min(v * 2.5, 80)}px`
-  );
+  const scaleY = useTransform(velocity, (v) => isClickable ? 1 : 1 - Math.min((v / REFERENCE_HZ) * 0.02, 0.3));
 
   return (
     <motion.div
@@ -581,22 +596,11 @@ export default function CustomCursor() {
             mass: 0.5 
           }}
         >
-          {/* Pill-shaped Jelly Tail: only visible when in default circle mode */}
-          <motion.div 
-            style={{
-              position: 'absolute',
-              right: '50%',
-              top: 0,
-              height: '100%',
-              width: tailWidth,
-              backgroundColor: '#ffffff',
-              borderTopLeftRadius: '100% 50%',
-              borderBottomLeftRadius: '100% 50%',
-              zIndex: -1,
-              opacity: variant === 'default' ? 1 : 0,
-              pointerEvents: 'none',
-            }}
-          />
+          {variant === 'default' && !isOffscreen && (
+            <svg className="cursor-tail" aria-hidden="true" width="1" height="1">
+              <motion.path d={tailPath} fill="#fff" />
+            </svg>
+          )}
 
           {/* Morphing Shape: Circle in default mode -> Cute 4-point star in clickable mode with stretching animation */}
           {(variant === 'default' || isClickable) && (

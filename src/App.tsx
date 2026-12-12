@@ -12,34 +12,7 @@ import Section5DOM from './components/sections/Section5/Section5DOM';
 import LoadingScreen from './components/loading/LoadingScreen';
 import { QualityBadge } from './components/hud/QualityBadge';
 import ScrollIndicator from './components/ui/ScrollIndicator';
-import { scrollManager } from './utils/ScrollManager';
 import './index.css';
-
-function UrlUpdater() {
-  useEffect(() => {
-    const handleScrollUpdate = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      const section = customEvent.detail.currentSection + 1;
-      const currentHash = window.location.hash;
-      if (currentHash !== `#${section}`) {
-        window.history.replaceState(null, '', `#${section}`);
-      }
-    };
-
-    // Set initial hash
-    const initialSection = scrollManager.currentSection + 1;
-    if (window.location.hash !== `#${initialSection}`) {
-      window.history.replaceState(null, '', `#${initialSection}`);
-    }
-
-    scrollManager.addEventListener('scrollUpdate', handleScrollUpdate);
-    return () => {
-      scrollManager.removeEventListener('scrollUpdate', handleScrollUpdate);
-    };
-  }, []);
-
-  return null;
-}
 
 function App() {
   const [isLoading, setIsLoading] = useState(true);
@@ -57,7 +30,6 @@ function App() {
 
   return (
     <CursorProvider>
-      <UrlUpdater />
       <AnimatePresence>
         {isLoading && <LoadingScreen key="loading" onComplete={() => setIsLoading(false)} />}
       </AnimatePresence>

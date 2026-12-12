@@ -16,12 +16,22 @@
 
 .project-player {
   --bar-height: 52px;
+  --bar-transition: 320ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  /* Trade the reserved margin for a controls row so the frame stays fixed. */
+  display: grid;
+  grid-template-rows: auto 0px;
+  margin-bottom: var(--bar-height);
   width: min(100cqw, max(200px, (100cqh - var(--bar-height)) * 16 / 9));
   border-radius: 16px;
   overflow: hidden;
   color: #fafafa;
   background: #141416;
   box-shadow: 0 16px 36px rgb(0 0 0 / 18%);
+}
+
+.project-player:has(.project-player-bar) {
+  grid-template-rows: auto var(--bar-height);
+  margin-bottom: 0;
 }
 
 .project-player-screen {
@@ -116,6 +126,12 @@ body:has(.project-player iframe:hover) .cursor-wrapper {
   font-variant-numeric: tabular-nums;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay[inert]:has(.project-player) {
+    opacity: 0;
+  }
+}
+
 .project-player-bar button {
   min-width: 36px;
   min-height: 36px;
@@ -178,21 +194,17 @@ body:has(.project-player iframe:hover) .cursor-wrapper {
     animation: player-spin 1s linear infinite;
   }
 
-  .project-player:has(.project-player-bar) {
-    animation: player-open 240ms ease-out;
+  .project-player {
+    transition: grid-template-rows var(--bar-transition), margin-bottom var(--bar-transition);
   }
 
   .project-player-bar {
-    animation: player-reveal 240ms ease-out;
+    animation: player-controls-in var(--bar-transition);
   }
 }
 
-@keyframes player-open {
-  from { transform: translateY(calc(var(--bar-height) / 2)); }
-}
-
-@keyframes player-reveal {
-  from { opacity: 0; }
+@keyframes player-controls-in {
+  from { transform: translateY(100%); opacity: 0; }
 }
 
 @keyframes player-spin {

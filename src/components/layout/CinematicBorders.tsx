@@ -147,9 +147,15 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
 
       {/* Cinematic Header Content */}
       <header className="cinematic-content-top">
-        <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-          {!isLoading && (
-            <motion.div
+        {!isLoading && (
+          <button
+            type="button"
+            aria-label="Back to section 1"
+            onClick={() => scrollManager.setSection(0)}
+            data-allow-touch
+            style={{ display: 'flex', alignItems: 'center', height: '100%', padding: '0 12px', border: 0, background: 'transparent' }}
+          >
+            <motion.span
               layoutId="logo-container"
               style={{
                 display: 'flex',
@@ -159,16 +165,16 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
               }}
               transition={{ duration: 0.8, ease: [0.76, 0, 0.24, 1] }}
             >
-              <svg viewBox="0 0 716.7 506.34" style={{ width: '100%', height: '100%' }}>
+              <svg aria-hidden="true" viewBox="0 0 716.7 506.34" style={{ width: '100%', height: '100%', pointerEvents: 'none' }}>
                 <g fill="#fff">
                   <path d="m626.99,335.85l-41.45-72.13h-132.02l-65.01,242.62h192.79l45.68-170.49Zm-86.15,117.74h-83.58l36.75-137.13h61.09l15.36,26.61-29.62,110.53Z" />
                   <polygon points="702.57 52.74 716.7 0 524.19 0 473.31 189.88 459.18 242.62 651.69 242.62 665.82 189.88 527.91 189.88 538.09 151.9 676 151.9 690.13 99.16 552.22 99.16 564.66 52.74 702.57 52.74" />
                   <polygon points="360.81 0 253.4 400.85 137.47 400.85 179.87 242.62 70.66 242.62 0 506.34 334.34 506.34 470.02 0 360.81 0" />
                 </g>
               </svg>
-            </motion.div>
-          )}
-        </div>
+            </motion.span>
+          </button>
+        )}
       </header>
 
       {/* Cinematic Footer Content */}

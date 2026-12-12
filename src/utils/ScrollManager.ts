@@ -37,16 +37,8 @@ class ScrollManager extends EventTarget {
   constructor() {
     super();
     if (typeof window !== 'undefined') {
-      const hash = window.location.hash;
-      if (hash && hash.startsWith('#')) {
-        const sectionNum = parseInt(hash.substring(1), 10);
-        if (!isNaN(sectionNum) && sectionNum >= 1 && sectionNum <= this.totalSections) {
-          const index = sectionNum - 1;
-          this.currentSection = index;
-          this.scrollValue = index;
-          this.targetScrollValue = index;
-        }
-      }
+      this.restoreSectionFromHash();
+      window.addEventListener('hashchange', this.restoreSectionFromHash);
 
       window.addEventListener('wheel', this.handleWheel, { passive: false });
       window.addEventListener('touchstart', this.handleTouchStart, { passive: false });
@@ -55,6 +47,20 @@ class ScrollManager extends EventTarget {
       window.addEventListener('touchcancel', this.handleTouchCancel, { passive: false });
     }
   }
+
+  // Address-bar edits and history navigation should land at the same section as a reload.
+  private restoreSectionFromHash = () => {
+    const section = parseInt(window.location.hash.slice(1), 10);
+    const index = section >= 1 && section <= this.totalSections ? section - 1 : 0;
+    if (index === this.currentSection) return;
+
+    this.jumpTarget = null;
+    this.lockedDirection = 0;
+    this.touchVelocity = 0;
+    this.currentSection = this.scrollValue = this.targetScrollValue = index;
+    this.internalScrollValue = this.targetInternalScrollValue = 0;
+    this.startAnimationLoop();
+  };
 
   public setInternalScrollLimit(section: number, limit: number) {
     this.internalScrollLimits[section] = limit;
@@ -330,7 +336,10 @@ class ScrollManager extends EventTarget {
   };
 
   public setSection(index: number) {
-    if (this.currentSection === index) {
+    // During a jump, currentSection can be a section we're only passing through.
+    if (this.jumpTarget === index) return;
+
+    if (this.jumpTarget === null && this.currentSection === index) {
       // Smoothly scroll back to the top of the current section if it has internal scroll
       if (this.targetInternalScrollValue !== 0) {
         this.targetInternalScrollValue = 0;

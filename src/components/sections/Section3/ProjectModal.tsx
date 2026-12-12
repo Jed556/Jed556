@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { FlatProject } from '../../../data/projects';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, usePresence, useReducedMotion } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { CustomYouTubePlayer } from './CustomYouTubePlayer';
 
@@ -8,18 +8,77 @@ import './ProjectModal.css';
 
 interface ProjectModalProps {
   project: FlatProject;
+  currentIndex: number;
+  direction: number;
+  transitionId: number;
+  moveSlide: (step: number) => void;
   onCovered: () => void;
   onClose: () => void;
 }
 
-export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, onClose }) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
-  const previews = project.fullResPreviews || project.previews || [];
+const NO_PREVIEWS: string[] = [];
+const isVideo = (src: string) => /\.(mp4|webm|ogg)$/i.test(src);
+const isYouTube = (src: string) => src.includes('youtube.com') || src.includes('youtu.be');
+
+function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt: string }) {
+  const image = useRef<HTMLImageElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    image.current!.decode().then(() => {
+      if (active) setReady(true);
+    }).catch(() => {
+      // Keep the gallery preview if the full image fails to decode.
+    });
+    return () => { active = false; };
+  }, [src]);
+
+  // Match THREE.TextureLoader's CORS mode to reuse the gallery's cached
+  // image, then swap in the full-size element once it has decoded.
+  return (
+    <>
+      {!ready && preview && preview !== src && (
+        <img crossOrigin="anonymous" src={preview} alt={alt} className="modal-media-content" />
+      )}
+      <img
+        ref={image}
+        hidden={!ready}
+        crossOrigin="anonymous"
+        fetchPriority="high"
+        src={src}
+        alt={alt}
+        className="modal-media-content"
+      />
+    </>
+  );
+}
+
+export const ProjectModal: React.FC<ProjectModalProps> = ({
+  project, currentIndex, direction, transitionId, moveSlide, onCovered, onClose,
+}) => {
+  const previews = project.fullResPreviews ?? project.previews ?? NO_PREVIEWS;
   
   const reduceMotion = useReducedMotion();
   const enterDuration = reduceMotion ? 0 : 0.76;
   const exitDuration = reduceMotion ? 0 : 0.72;
+
+  useEffect(() => {
+    if (previews.length < 2) return;
+    const neighbors = new Set([
+      previews[(currentIndex + 1) % previews.length],
+      previews[(currentIndex + previews.length - 1) % previews.length],
+    ]);
+    for (const src of neighbors) {
+      if (isVideo(src) || isYouTube(src)) continue;
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.fetchPriority = 'low';
+      image.src = src;
+      // Speculative loads shouldn't interfere with the selected slide.
+      image.decode().catch(() => {});
+    }
+  }, [currentIndex, previews]);
 
   // Close on Escape
   useEffect(() => {
@@ -30,28 +89,18 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const nextSlide = () => {
-    setDirection(1);
-    setCurrentIndex((prev) => (prev + 1) % previews.length);
-  };
-
-  const prevSlide = () => {
-    setDirection(-1);
-    setCurrentIndex((prev) => (prev - 1 + previews.length) % previews.length);
-  };
-
   const currentMedia = previews[currentIndex];
-  const isVideo = currentMedia?.match(/\.(mp4|webm|ogg)$/i);
-  const isYouTube = currentMedia?.includes('youtube.com') || currentMedia?.includes('youtu.be') || currentMedia?.includes('img.youtube.com');
-
   // Convert YouTube thumbnail previews back to embedded video URLs if needed.
   let youtubeVideoId = '';
-  if (isYouTube) {
+  if (currentMedia && isYouTube(currentMedia)) {
     const match = currentMedia.match(/\/vi\/([a-zA-Z0-9_-]+)\//);
     if (match && match[1]) {
       youtubeVideoId = match[1];
     }
   }
+
+  // The slide's own AnimatePresence doesn't see the outer dialog closing.
+  const [isPresent, finishAudioExit] = usePresence(Boolean(youtubeVideoId));
 
   let currentSkills: string[] = [];
   if (project.skills && project.skills.length > 0) {
@@ -67,18 +116,18 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
 
   const slideVariants = {
     enter: (direction: number) => ({
-      x: direction > 0 ? 1000 : -1000,
+      x: `${-direction * 100}%`,
       opacity: 0,
       scale: 0.95
     }),
     center: {
-      x: 0,
+      x: '0%',
       opacity: 1,
       scale: 1,
       zIndex: 2
     },
     exit: (direction: number) => ({
-      x: direction < 0 ? 1000 : -1000,
+      x: `${direction * 100}%`,
       opacity: 0,
       scale: 0.95,
       zIndex: 0
@@ -88,6 +137,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
   return (
     <div
       className="modal-overlay"
+      inert={!isPresent}
       role="dialog"
       aria-labelledby="project-viewer-title"
       data-allow-touch
@@ -197,22 +247,27 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
             {previews.length > 0 && (
               <AnimatePresence initial={false} custom={direction}>
                 <motion.div
-                  key={currentIndex}
+                  key={transitionId}
                   custom={direction}
                   variants={slideVariants}
                   initial="enter"
                   animate="center"
                   exit="exit"
                   transition={reduceMotion ? { duration: 0 } : {
-                    x: { type: "spring", stiffness: 300, damping: 30 },
+                    x: { type: 'tween', duration: 0.4, ease: [0.22, 0.1, 0.22, 1] },
                     opacity: { duration: 0.2 },
                     scale: { duration: 0.3 }
                   }}
                   className="modal-media-inner"
                 >
                   {youtubeVideoId ? (
-                    <CustomYouTubePlayer videoId={youtubeVideoId} title={project.name} poster={currentMedia} />
-                  ) : isVideo ? (
+                    <CustomYouTubePlayer
+                      videoId={youtubeVideoId}
+                      title={project.name}
+                      poster={currentMedia}
+                      finishAudioExit={finishAudioExit}
+                    />
+                  ) : isVideo(currentMedia) ? (
                     <video
                       src={currentMedia}
                       className="modal-media-content"
@@ -222,10 +277,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
                       playsInline
                     />
                   ) : (
-                    <img
+                    <SlideImage
                       src={currentMedia}
+                      preview={project.previews?.[currentIndex]}
                       alt={project.name}
-                      className="modal-media-content"
                     />
                   )}
                 </motion.div>
@@ -236,7 +291,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
             {previews.length > 1 && (
               <>
                 <button
-                  onClick={prevSlide}
+                  onClick={() => moveSlide(-1)}
                   aria-label="Previous preview"
                   className="modal-nav-btn modal-nav-prev"
                 >
@@ -244,7 +299,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
                 </button>
 
                 <button
-                  onClick={nextSlide}
+                  onClick={() => moveSlide(1)}
                   aria-label="Next preview"
                   className="modal-nav-btn modal-nav-next"
                 >
@@ -256,7 +311,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onCovered, 
                   {previews.map((_, idx) => (
                     <button
                       key={idx}
-                      onClick={() => setCurrentIndex(idx)}
+                      onClick={() => moveSlide(idx - currentIndex)}
                       aria-label={`Show preview ${idx + 1}`}
                       aria-current={idx === currentIndex}
                       className={`modal-dot ${idx === currentIndex ? 'active' : ''}`}

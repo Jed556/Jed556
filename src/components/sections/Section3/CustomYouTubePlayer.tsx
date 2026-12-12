@@ -1,5 +1,6 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
+import { animate } from 'framer-motion';
 import { YouTubeVideo } from '@videojs/react/media/youtube-video';
 import type { YouTubeAdapter } from '@videojs/youtube-video';
 import { ArrowLeft, LoaderCircle, Maximize, Pause, Play, Settings, Volume2, VolumeX } from 'lucide-react';
@@ -9,6 +10,7 @@ interface CustomYouTubePlayerProps {
   videoId: string;
   title: string;
   poster: string;
+  finishAudioExit?: (() => void) | null;
 }
 
 interface PlaybackSession {
@@ -22,7 +24,7 @@ function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 }
 
-export function CustomYouTubePlayer({ videoId, title, poster }: CustomYouTubePlayerProps) {
+export function CustomYouTubePlayer({ videoId, title, poster, finishAudioExit }: CustomYouTubePlayerProps) {
   const media = useRef<YouTubeAdapter>(null);
   const [session, setSession] = useState<PlaybackSession | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -32,6 +34,47 @@ export function CustomYouTubePlayer({ videoId, title, poster }: CustomYouTubePla
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+  useEffect(() => {
+    const player = media.current;
+    if (!player) return;
+
+    // YouTube reports its initial caption track as playback starts. Apply the
+    // default only once per embed so a viewer's choice survives pauses and seeks.
+    const disableDefaultCaptions = () => {
+      for (const track of player.textTracks) {
+        if (track.mode === 'showing') track.mode = 'disabled';
+      }
+    };
+    player.addEventListener('playing', disableDefaultCaptions, { once: true });
+    return () => player.removeEventListener('playing', disableDefaultCaptions);
+  }, [session]);
+
+  useEffect(() => {
+    if (!finishAudioExit) return;
+    const player = media.current;
+    if (!player || player.paused || player.muted || !player.volume) {
+      finishAudioExit();
+      return;
+    }
+
+    const volume = player.volume;
+    const fade = animate(volume, 0, {
+      duration: 0.36,
+      ease: 'easeOut',
+      onUpdate: value => { player.volume = value; },
+      onComplete: () => {
+        player.pause();
+        // Don't leave YouTube's saved volume at zero for the next video.
+        player.volume = volume;
+        finishAudioExit();
+      },
+    });
+    return () => {
+      fade.stop();
+      if (player.target?.isConnected) player.volume = volume;
+    };
+  }, [finishAudioExit]);
 
   // YouTube reads controls only when the iframe loads. Resume in the new
   // frame and keep it mounted after fullscreen so its quality choice survives.

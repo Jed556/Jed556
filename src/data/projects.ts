@@ -1,4 +1,5 @@
 export interface Project {
+  id: string;
   name: string;
   description: string;
   previews?: string[];
@@ -19,6 +20,7 @@ export const portfolioProjects: ProjectGroup[] = [
     type: "Web Development",
     projects: [
       {
+        id: "serve",
         name: "SERVE",
         description: "Internship Project. SERVE: System for Evaluating Responses and Valuing Experiences is a web-based customer satisfaction and feedback management system for DOST CALABARZON, enabling efficient collection and monitoring of responses for units in the department. Implemented configurable branding, dynamic form creation, analytics dashboards, report generation, and database backup and export capabilities to support flexible and data-driven feedback management.",
         fullResPreviews: ["/projects/serve/1.png", "/projects/serve/2.png"],
@@ -27,6 +29,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Vue.js", "Inertia.js", "Laravel", "Tailwind CSS", "MySQL", "VS Code", "Laragon"],
       },
       {
+        id: "thesisflow",
         name: "ThesisFlow",
         description: "Best Research Paper Award. An NLP and TF-IDF Enabled Web-based Research Management System with Adviser Recommendation. A centralized research management system for the Colegio de San Juan de Letran Calamba’s Student Research Unit (SRU), featuring centralized thesis submissions, progress tracking, and adviser matching, among other workflow tools that reduced manual coordination.",
         fullResPreviews: ["/projects/thesisflow.png"],
@@ -41,6 +44,7 @@ export const portfolioProjects: ProjectGroup[] = [
     type: "Application Development",
     projects: [
       {
+        id: "amp",
         name: "AMP: Auto MIDI Player",
         description: "Hobby Project. Auto MIDI Player plays MIDI and Guitar Pro files on virtual instruments in Genshin Impact, Roblox, Heartopia, and other games. Players can preview songs, select tracks, and adjust the key and tempo before playing in-game. The current desktop app uses Rust and Tauri with a Svelte and TypeScript interface. The legacy Windows version was built with C# and WPF on .NET.",
         fullResPreviews: [
@@ -60,6 +64,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://github.com/Jed556/AutoMidiPlayer"
       },
       {
+        id: "apollo",
         name: "Apollø",
         description: "Apollø is a JavaScript based Discord bot that runs on [discord.js](https://github.com/discordjs/discord.js) and [DisTube](https://github.com/skick1234/DisTube). This bot is a reworked and improved version of [JavaSkripp](https://github.com/Jed556/JavaSkripp-DEPRECATED) from scratch. Apollø supports music, utility, entertainment and moderation commands.",
         fullResPreviews: ["/projects/apollo.png"],
@@ -74,6 +79,7 @@ export const portfolioProjects: ProjectGroup[] = [
     type: "Internet of Things",
     projects: [
       {
+        id: "quietrack",
         name: "QuieTrack",
         description: "Practical Project Requirement Prototype. An IoT-based noise monitoring system using ESP32 with online local web configuration dashboard, a LMV358-based Sound Sensor to track noise levels, and an OLED display for on-device visualization. The web dashboard is integrated with Firebase to display live noise data and historical trends for remote monitoring.",
         fullResPreviews: ["/projects/quietrack.png"],
@@ -83,6 +89,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://github.com/Jed556/QuieTrack"
       },
       {
+        id: "atmosclear",
         name: "AtmosClear",
         description: "DOST Hack4AProgress '24 Prototype. An IoT-based air quality monitoring and HEPA-based filtration control system using ESP32, integrating PM2.5, gas, temperature, and humidity sensors with real-time data updates to an online web dashboard. The web-enabled environmental monitoring solution features historical air quality analytics, and alert notifications.",
         fullResPreviews: ["/projects/atmosclear.png"],
@@ -97,6 +104,7 @@ export const portfolioProjects: ProjectGroup[] = [
     type: "3D & Video Editing",
     projects: [
       {
+        id: "scie",
         name: "SCIE",
         description: "Video for SCST and STIKI (Malang, Indonesia) partnership.",
         previews: ["https://img.youtube.com/vi/k-rg02w5kOo/maxresdefault.jpg"],
@@ -105,6 +113,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=k-rg02w5kOo"
       },
       {
+        id: "vibes",
         name: "Vibes - Chase Atlantic",
         description: "Music video edit for Vibes by Chase Atlantic.",
         previews: ["https://img.youtube.com/vi/SHSJABMbwXE/maxresdefault.jpg"],
@@ -113,6 +122,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=SHSJABMbwXE"
       },
       {
+        id: "ai-campaign",
         name: "AI Campaign",
         description: "Promotional video about the partnership between Rinna and Letran Calamba.",
         previews: ["https://img.youtube.com/vi/HXrOJfNNvps/maxresdefault.jpg"],
@@ -121,6 +131,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=HXrOJfNNvps"
       },
       {
+        id: "scst-avp",
         name: "SCST AVP",
         description: "Audio Visual Presentation for SCST.",
         previews: ["https://img.youtube.com/vi/KWNETSwM9eQ/maxresdefault.jpg"],
@@ -129,6 +140,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=KWNETSwM9eQ"
       },
       {
+        id: "scst-ball",
         name: "SCST Ball 2024 Tribute",
         description: "A heartfelt tribute video for graduating students.",
         previews: ["https://img.youtube.com/vi/crsumntvkYQ/maxresdefault.jpg"],
@@ -137,6 +149,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=crsumntvkYQ"
       },
       {
+        id: "botb-2024",
         name: "Battle of the Bands 2024",
         description: "Teaser, Registration promo, and Background visuals for Battle of the Bands 2024.",
         previews: [
@@ -149,6 +162,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=iFuHqODr4qw"
       },
       {
+        id: "lycoris-recoil",
         name: "Lycoris Recoil",
         description: "Chisato AMV.",
         previews: ["https://img.youtube.com/vi/_i7r4uqqe8Y/maxresdefault.jpg"],
@@ -157,6 +171,7 @@ export const portfolioProjects: ProjectGroup[] = [
         link: "https://www.youtube.com/watch?v=_i7r4uqqe8Y"
       },
       {
+        id: "hibike-euphonium",
         name: "Hibike Euphonium",
         description: "Hibike Euphonium AMV.",
         previews: ["https://img.youtube.com/vi/pe5ZgQmZV80/maxresdefault.jpg"],
@@ -170,6 +185,7 @@ export const portfolioProjects: ProjectGroup[] = [
     type: "Graphic Design",
     projects: [
       {
+        id: "becp",
         name: "BECP",
         description: "Blockchain Education Consortium of the Philippines Laguna (BECP) logo design.",
         fullResPreviews: ["/projects/becp-modal.webp"],
@@ -178,6 +194,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Illustrator"]
       },
       {
+        id: "birthday-invitation",
         name: "Birthday Invitation",
         description: "Custom invitation card design.",
         // The 600 DPI print originals need over 1 GiB per slide when decoded.
@@ -192,6 +209,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Photoshop", "Illustrator"]
       },
       {
+        id: "intrams-2025",
         name: "Intramurals 2025",
         description: "Sports category shirt designs for Intramurals 2025.",
         fullResPreviews: [
@@ -210,6 +228,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Photoshop", "Illustrator"]
       },
       {
+        id: "intrams-2024",
         name: "Intramurals 2024",
         description: "Graphic design and promotional material for Intramurals 2024.",
         fullResPreviews: ["/projects/intrams24/intrams24.png", "/projects/intrams24/Compiled.png"],
@@ -218,6 +237,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: [["Canva"], ["Photoshop", "Illustrator"]]
       },
       {
+        id: "botb-pubmat",
         name: "Battle of the Bands Pubmat",
         description: "Publication material for Battle of the Bands 2024.",
         fullResPreviews: ["/projects/botb24/botb24-opening.png", "/projects/botb24/botb24.png", "/projects/botb24/botb24-closing.png"],
@@ -226,6 +246,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Illustrator"]
       },
       {
+        id: "mr-ms",
         name: "Mr. & Ms.",
         description: "Promotional graphics for the Mr. and Ms. pageant.",
         fullResPreviews: ["/projects/mr-ms-modal.webp"],
@@ -234,6 +255,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Canva"]
       },
       {
+        id: "usb",
         name: "USB Productions",
         description: "Custom USB graphics and design.",
         fullResPreviews: ["/projects/usb/usb-1-s.png", "/projects/usb/usb-1.png", "/projects/usb/usb-2-s.png", "/projects/usb/usb-2.png", "/projects/usb/usb-3-s.png", "/projects/usb/usb-3.png"],
@@ -242,6 +264,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Photoshop", "Illustrator"]
       },
       {
+        id: "openhouse",
         name: "Openhouse 2023-2024",
         description: "Openhouse event promotional graphics.",
         fullResPreviews: ["/projects/openhouse23-24/openhouse-f.png", "/projects/openhouse23-24/openhouse-b.png"],
@@ -250,6 +273,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Illustrator"]
       },
       {
+        id: "shirt-vote",
         name: "Shirt Vote",
         description: "Shirt voting campaign promotional material.",
         fullResPreviews: ["/projects/shirt-vote.png"],
@@ -258,6 +282,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Illustrator"]
       },
       {
+        id: "plagg",
         name: "Plagg",
         description: "PlaGG esports logo graphic design.",
         fullResPreviews: ["/projects/plagg.png"],
@@ -266,6 +291,7 @@ export const portfolioProjects: ProjectGroup[] = [
         skills: ["Illustrator"]
       },
       {
+        id: "milktea-sha",
         name: "Milktea-Sha",
         description: "Milktea-Sha business logo commission.",
         fullResPreviews: ["/projects/mts.png"],

@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <title>YouTube player layout test</title>
 <style>
-  #fixture { container-type: size; height: 540px; }
-  #fixture * { box-sizing: border-box; animation: none; }
+  #fixture { container-type: size; height: 540px; display: flex; align-items: center; }
+  #fixture * { box-sizing: border-box; }
 </style>
 <div id="fixture"></div>
 <output id="result">Running…</output>
@@ -24,12 +24,67 @@
     if (!condition) throw new Error(message);
   }
 
+  // Exercise Video.js with a saved YouTube caption preference, without
+  // depending on the viewer's account or the video's available languages.
+  let youtube;
+  window.YT = { Player: class {
+    listeners = {};
+    track = { languageCode: 'en' };
+    constructor() { youtube = this; }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    getOption(module, option) { return option === 'track' ? this.track : []; }
+    setOption(module, option, track) { if (option === 'track') this.track = track; }
+    getDuration() { return 120; }
+    getCurrentTime() { return 0; }
+    getVolume() { return 100; }
+    getPlaybackRate() { return 1; }
+    isMuted() { return false; }
+    destroy() {}
+  }};
+
+  async function checkCaptions() {
+    await Promise.resolve();
+    youtube.listeners.onStateChange({ data: 1 });
+    await Promise.resolve();
+    check(!youtube.track.languageCode, 'Captions started enabled');
+    youtube.track = { languageCode: 'en' };
+    youtube.listeners.onStateChange({ data: 2 });
+    youtube.listeners.onStateChange({ data: 1 });
+    await Promise.resolve();
+    check(youtube.track.languageCode === 'en', 'Resuming disabled manually selected captions');
+  }
+
   try {
     flushSync(() => root.render(createElement(CustomYouTubePlayer, {
       videoId: 'KWNETSwM9eQ', title: 'SCST AVP', poster: '/Jed.svg',
     })));
     check(!frame(), 'The poster should not initialize a YouTube embed');
+    const screen = fixture.querySelector('.project-player-screen');
+    const player = screen.parentElement;
+    const initialHeight = player.getBoundingClientRect().height;
+    const posterTop = screen.getBoundingClientRect().top;
     click('[aria-label="Play SCST AVP"]');
+    check(Math.abs(frame().getBoundingClientRect().top - posterTop) < 0.5,
+      'Showing the controls shifted the video');
+    const controls = fixture.querySelector('[role="group"]');
+    const finalHeight = initialHeight + controls.getBoundingClientRect().height;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      check(Math.abs(player.getBoundingClientRect().height - initialHeight) < 0.5,
+        'The container snapped open before the controls moved');
+      check(controls.getBoundingClientRect().top > frame().getBoundingClientRect().bottom,
+        'The controls should slide up from below the frame');
+      const animations = [...player.getAnimations(), ...controls.getAnimations()];
+      for (const animation of animations) {
+        animation.currentTime = animation.effect.getTiming().duration / 2;
+      }
+      const midHeight = player.getBoundingClientRect().height;
+      check(midHeight > initialHeight && midHeight < finalHeight, 'Container height should ease open');
+      check(Math.abs(frame().getBoundingClientRect().top - posterTop) < 0.5,
+        'The video moved while the container expanded');
+      animations.forEach(animation => animation.finish());
+    }
+    check(Math.abs(player.getBoundingClientRect().height - finalHeight) < 0.5,
+      'The container should fit the video and controls exactly');
 
     for (const width of [320, 820]) {
       fixture.style.width = width + 'px';
@@ -40,9 +95,11 @@
       check(getComputedStyle(frame()).pointerEvents !== 'none', 'The embed must accept clicks');
     }
 
+    await checkCaptions();
     click('[aria-label="Show YouTube controls for video quality"]');
     check(new URL(frame().src).searchParams.get('controls') !== '0', 'YouTube settings are disabled');
     check(!fixture.querySelector('input[type="range"]'), 'Two control bars are active');
+    await checkCaptions();
     click('.project-player-bar button');
     check(new URL(frame().src).searchParams.get('controls') === '0', 'Custom controls did not return');
     result.textContent = 'Passed';

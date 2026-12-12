@@ -570,7 +570,8 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             shader.uniforms.uTexAspect1.value = projAspects[slideIdx] || 1.0;
             shader.uniforms.uTexAspect2.value = projAspects[nextSlideIdx] || 1.0;
             
-            shader.uniforms.uSlideProgress.value = slideshowProgress.current[index];
+            // Ease the slide position without changing the half-second countdown.
+            shader.uniforms.uSlideProgress.value = THREE.MathUtils.smootherstep(slideshowProgress.current[index], 0, 1);
          }
       }
 
