@@ -40,13 +40,12 @@
   touch-action: none;
 }
 
-.image-viewer::backdrop {
-  background: rgb(0 0 0 / 85%);
+.image-viewer.closing {
+  pointer-events: none;
 }
 
-/* The site's custom cursor sits behind the native dialog's top layer. */
-body:has(.image-viewer[open]) .cursor-wrapper {
-  visibility: hidden;
+.image-viewer::backdrop {
+  background: rgb(0 0 0 / 85%);
 }
 
 .image-viewer-stage {
@@ -56,7 +55,6 @@ body:has(.image-viewer[open]) .cursor-wrapper {
   place-items: center;
   container-type: size;
   padding: var(--edge);
-  cursor: zoom-out !important;
 }
 
 .image-viewer-stage img {
@@ -67,11 +65,6 @@ body:has(.image-viewer[open]) .cursor-wrapper {
   aspect-ratio: var(--ratio);
   display: block;
   object-fit: contain;
-  cursor: grab !important;
-}
-
-.image-viewer-stage img:active {
-  cursor: grabbing !important;
 }
 
 .image-viewer-controls,
@@ -101,7 +94,6 @@ body:has(.image-viewer[open]) .cursor-wrapper {
   border: none;
   border-radius: 50%;
   color: #141416;
-  cursor: pointer !important;
 }
 
 .image-viewer-controls button {
@@ -114,7 +106,6 @@ body:has(.image-viewer[open]) .cursor-wrapper {
 
 .image-viewer button:disabled {
   opacity: 0.35;
-  cursor: default !important;
 }
 
 .image-viewer button:enabled:hover {
@@ -136,7 +127,11 @@ body:has(.image-viewer[open]) .cursor-wrapper {
     transition: transform 180ms ease-out;
   }
 
-  .image-viewer::backdrop {
+  .image-viewer.closing {
+  pointer-events: none;
+}
+
+.image-viewer::backdrop {
     animation: dim-image-backdrop 420ms ease-in-out;
   }
 
@@ -144,12 +139,30 @@ body:has(.image-viewer[open]) .cursor-wrapper {
   .image-viewer-controls {
     animation: reveal-image-controls 240ms 140ms ease-out backwards;
   }
+
+  .image-viewer.closing::backdrop {
+    animation: undim-image-backdrop 360ms ease-out forwards;
+  }
+
+  .image-viewer.closing .image-viewer-close,
+  .image-viewer.closing .image-viewer-controls {
+    animation: hide-image-controls 160ms ease-out forwards;
+  }
 }
 
 @keyframes dim-image-backdrop {
   from { background: transparent; }
 }
 
+@keyframes undim-image-backdrop {
+  from { background: rgb(0 0 0 / 85%); }
+  to { background: transparent; }
+}
+
 @keyframes reveal-image-controls {
   from { opacity: 0; }
+}
+
+@keyframes hide-image-controls {
+  to { opacity: 0; }
 }

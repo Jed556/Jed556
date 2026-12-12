@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, useMotionValue, useAnimationFrame, useTransform } from 'framer-motion';
 import { useCursor } from '../../context/CursorContext';
 import type { CursorVariant } from '../../context/CursorContext';
@@ -20,6 +21,8 @@ const STAR_REST_PATH =
 const STAR_STRETCH_PATH =
   'M 24 4.5 C 27.6 4.5, 27.25 16.05, 29.6 18.4 C 31.95 20.75, 43.5 20.4, 43.5 24 C 43.5 27.6, 31.95 27.25, 29.6 29.6 C 27.25 31.95, 27.6 43.5, 24 43.5 C 20.4 43.5, 20.75 31.95, 18.4 29.6 C 16.05 27.25, 4.5 27.6, 4.5 24 C 4.5 20.4, 16.05 20.75, 18.4 18.4 C 20.75 16.05, 20.4 4.5, 24 4.5 Z';
 
+const HAND_SPRING = { type: 'spring' as const, stiffness: 520, damping: 28, mass: 0.5 };
+
 interface TargetInfo {
   isInteractive: boolean;
   variant: CursorVariant;
@@ -35,6 +38,9 @@ function getInteractiveTarget(target: HTMLElement | null): TargetInfo {
   const explicit = target.closest('[data-cursor]') as HTMLElement | null;
   if (explicit) {
     const attr = explicit.getAttribute('data-cursor') as CursorVariant;
+    if (attr === 'grabbing') {
+      return { isInteractive: false, variant: 'grabbing', element: explicit };
+    }
     if (attr === 'expand' || attr === 'pointer') {
       return { isInteractive: true, variant: 'pointer', element: explicit };
     }
@@ -42,7 +48,7 @@ function getInteractiveTarget(target: HTMLElement | null): TargetInfo {
 
   // 2. Check standard interactive elements and attributes
   const clickable = target.closest(
-    'button, a[href], input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [role="link"], [data-clickable="true"], .clickable'
+    'button:not(:disabled), a[href], input[type="button"], input[type="submit"], input[type="reset"], [role="button"], [role="link"], [data-clickable="true"], .clickable'
   ) as HTMLElement | null;
 
   if (clickable) {
@@ -80,7 +86,7 @@ function getInteractiveTarget(target: HTMLElement | null): TargetInfo {
 }
 
 export default function CustomCursor() {
-  const { variant, setVariant } = useCursor();
+  const { variant, setVariant, portalContainer } = useCursor();
   const { x, y, rawX, rawY, velocity, angle } = useMousePosition();
   
   const [isOffscreen, setIsOffscreen] = useState(false);
@@ -105,6 +111,8 @@ export default function CustomCursor() {
 
   // Whether the cursor is currently representing a clickable interactive element
   const isClickable = variant === 'pointer' || variant === 'expand';
+  const isGrab = variant === 'grab' || variant === 'grabbing';
+  const isGrabbing = variant === 'grabbing' || (variant === 'grab' && isMouseDown);
 
   // Track if cursor has entered clickable state at least once to avoid initial load intro morph
   const hasInteractedRef = useRef(false);
@@ -162,10 +170,12 @@ export default function CustomCursor() {
     wrapperX.set(x.get());
     wrapperY.set(y.get());
 
-    if (isClickable && (!isMobile || isSwipingRef.current)) {
-      // Use the spring's horizontal speed so the star eases upright as it stops.
-      const tilt = x.getVelocity() * 0.012;
-      wrapperAngle.set(Math.max(-12, Math.min(12, tilt)));
+    if ((isClickable || isGrab) && (!isMobile || isSwipingRef.current)) {
+      // Use the spring's horizontal speed so the star or hand eases upright as it stops.
+      const factor = isGrab ? 0.028 : 0.012;
+      const maxTilt = isGrab ? 26 : 12;
+      const tilt = x.getVelocity() * factor;
+      wrapperAngle.set(Math.max(-maxTilt, Math.min(maxTilt, tilt)));
     } else {
       wrapperAngle.set(variant === 'default' ? angle.get() : 0);
     }
@@ -372,7 +382,7 @@ export default function CustomCursor() {
 
     // Proximity sensing: if center is not yet interactive, check a 16px radius around the cursor.
     // This allows the cursor to begin morphing into the star as it approaches a clickable area.
-    if (!info.isInteractive) {
+    if (!info.isInteractive && info.variant !== 'grabbing') {
       const prox = 16;
       const testPoints: [number, number][] = [
         [clientX + prox, clientY],
@@ -426,6 +436,32 @@ export default function CustomCursor() {
     };
   }, [isMobile, checkElementUnderCursor, rawX, rawY]);
 
+  // Re-evaluate hover target when the cursor portal moves (e.g. dialog opens/closes).
+  useEffect(() => {
+    if (isMobile) return;
+    const frame = requestAnimationFrame(() => {
+      const curX = rawX.get();
+      const curY = rawY.get();
+      if (curX >= 0 && curY >= 0) {
+        checkElementUnderCursor(curX, curY);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [portalContainer, isMobile, checkElementUnderCursor, rawX, rawY]);
+
+  // Re-evaluate target on mouse release so grabbing reverts cleanly without mouse movement.
+  useEffect(() => {
+    if (isMobile || isMouseDown) return;
+    const frame = requestAnimationFrame(() => {
+      const curX = rawX.get();
+      const curY = rawY.get();
+      if (curX >= 0 && curY >= 0) {
+        checkElementUnderCursor(curX, curY);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isMouseDown, isMobile, checkElementUnderCursor, rawX, rawY]);
+
   // Allow 3D canvas objects or custom interactions to notify the cursor
   useEffect(() => {
     const handleTargetChange = (e: Event) => {
@@ -459,6 +495,20 @@ export default function CustomCursor() {
     expand: {
       width: isMobile ? 42 : 36,
       height: isMobile ? 42 : 36,
+      backgroundColor: 'transparent',
+      border: '0px solid transparent',
+      opacity: 1,
+    },
+    grab: {
+      width: isMobile ? 34 : 28,
+      height: isMobile ? 34 : 28,
+      backgroundColor: 'transparent',
+      border: '0px solid transparent',
+      opacity: 1,
+    },
+    grabbing: {
+      width: isMobile ? 34 : 28,
+      height: isMobile ? 34 : 28,
       backgroundColor: 'transparent',
       border: '0px solid transparent',
       opacity: 1,
@@ -497,9 +547,9 @@ export default function CustomCursor() {
     }
   };
 
-  const scaleY = useTransform(velocity, (v) => isClickable ? 1 : 1 - Math.min((v / REFERENCE_HZ) * 0.02, 0.3));
+  const scaleY = useTransform(velocity, (v) => (isClickable || isGrab) ? 1 : 1 - Math.min((v / REFERENCE_HZ) * 0.02, 0.3));
 
-  return (
+  return createPortal(
     <motion.div
       className="cursor-wrapper"
       style={{
@@ -587,7 +637,7 @@ export default function CustomCursor() {
             x: '-50%',
             y: '-50%',
             scaleY: scaleY,
-            scale: isClickable && isMouseDown ? 0.82 : 1,
+            scale: isClickable && isMouseDown ? 0.82 : isGrabbing ? 0.9 : 1,
           }}
           transition={{ 
             type: 'spring', 
@@ -647,6 +697,67 @@ export default function CustomCursor() {
             </svg>
           )}
 
+          {isGrab && (
+            <motion.svg
+              viewBox="0 0 32 32"
+              className="cursor-morph-svg"
+              initial={{ scale: 0.55, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 26 }}
+            >
+              <motion.path
+                d="M 9.2 14.5 L 24.0 14.5 L 24.0 19.8 C 24.0 24.4, 20.9 27.4, 16.4 27.4 C 12.2 27.4, 9.2 24.6, 8.8 20.5 Z"
+                fill="#ffffff"
+                style={{ transformOrigin: '16.6px 26px' }}
+                animate={{ y: isGrabbing ? 0.5 : 0, scaleY: isGrabbing ? 0.92 : 1 }}
+                transition={HAND_SPRING}
+              />
+              <motion.rect
+                x="9.2"
+                width="3.05"
+                rx="1.525"
+                fill="#ffffff"
+                animate={{ y: isGrabbing ? 11.6 : 7.0, height: isGrabbing ? 5.0 : 9.5 }}
+                transition={HAND_SPRING}
+              />
+              <motion.rect
+                x="13.15"
+                width="3.05"
+                rx="1.525"
+                fill="#ffffff"
+                animate={{ y: isGrabbing ? 11.0 : 5.0, height: isGrabbing ? 5.6 : 11.5 }}
+                transition={HAND_SPRING}
+              />
+              <motion.rect
+                x="17.05"
+                width="3.05"
+                rx="1.525"
+                fill="#ffffff"
+                animate={{ y: isGrabbing ? 11.3 : 5.8, height: isGrabbing ? 5.3 : 10.7 }}
+                transition={HAND_SPRING}
+              />
+              <motion.rect
+                x="20.95"
+                width="3.05"
+                rx="1.525"
+                fill="#ffffff"
+                animate={{ y: isGrabbing ? 12.2 : 8.5, height: isGrabbing ? 4.4 : 8.0 }}
+                transition={HAND_SPRING}
+              />
+              <motion.path
+                d="M 10.6 24.2 C 8.4 23.6, 6.4 21.4, 4.9 18.6 C 4.2 17.3, 4.7 15.8, 5.9 15.3 C 7.1 14.8, 8.4 15.4, 9.0 16.6 L 10.8 19.8 Z"
+                fill="#ffffff"
+                style={{ transformOrigin: '10.5px 22px' }}
+                animate={{
+                  rotate: isGrabbing ? 24 : 0,
+                  x: isGrabbing ? 1.4 : 0,
+                  y: isGrabbing ? -1.8 : 0,
+                }}
+                transition={HAND_SPRING}
+              />
+            </motion.svg>
+          )}
+
           {variant === 'scroll-y' && (
             <svg viewBox="0 0 24 24" fill="none" className="cursor-icon">
               <path d="M12 4v16m0-16l-4 4m4-4l4 4m-4 12l-4-4m4 4l4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -659,6 +770,7 @@ export default function CustomCursor() {
           )}
         </motion.div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    portalContainer ?? document.body
   );
 }
