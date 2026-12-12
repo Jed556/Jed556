@@ -110,6 +110,8 @@ export default function CustomCursor() {
   const outTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hiddenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchDragIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const multiTouchResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const multiTouchCooldownUntilRef = useRef(0);
   const primaryTouchIdRef = useRef<number | null>(null);
   const extraTouchNodesRef = useRef(new Map<number, HTMLDivElement>());
   const activeTouchCountRef = useRef(0);
@@ -236,6 +238,7 @@ export default function CustomCursor() {
 
       activeTouchCountRef.current = e.touches.length;
       setIsMobile(true);
+      if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
 
       // Multi-finger gesture (e.g. pinch-to-zoom setup): spawn normal circle cursors per finger.
       if (e.touches.length >= 2) {
@@ -249,6 +252,7 @@ export default function CustomCursor() {
         return;
       }
 
+      multiTouchCooldownUntilRef.current = 0;
       setExtraTouches([]);
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
       setIsTouchDragging(false);
@@ -304,6 +308,7 @@ export default function CustomCursor() {
       rawY.set(touch.clientY);
 
       if (e.touches.length >= 2) {
+        if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
         for (let i = 1; i < e.touches.length; i++) {
           const t = e.touches[i];
           const node = extraTouchNodesRef.current.get(t.identifier ?? i);
@@ -335,6 +340,14 @@ export default function CustomCursor() {
           }
           return prev;
         });
+
+        // Keep normal circle cursor during brief post-pinch cooldown so lifting the final finger never flashes the hand.
+        if (Date.now() < multiTouchCooldownUntilRef.current) {
+          if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+          setIsTouchDragging(false);
+          setVariant('default');
+          return;
+        }
 
         // Check if swiping over interactive elements
         const target = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
@@ -369,6 +382,7 @@ export default function CustomCursor() {
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
+      const prevTouchCount = activeTouchCountRef.current;
       activeTouchCountRef.current = e.touches.length;
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
@@ -386,19 +400,41 @@ export default function CustomCursor() {
           isSwipingRef.current = false;
           if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
           setIsTouchDragging(false);
-          const target = document.elementFromPoint(first.clientX, first.clientY) as HTMLElement | null;
-          const info = getInteractiveTarget(target);
-          if (info.isInteractive) {
-            setVariant(info.variant);
-          } else if (info.variant !== 'default') {
-            setVariant(info.variant);
-          } else {
+          if (prevTouchCount >= 2) {
             setVariant('default');
+            multiTouchCooldownUntilRef.current = Date.now() + 260;
+            if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
+            multiTouchResumeTimerRef.current = setTimeout(() => {
+              if (activeTouchCountRef.current !== 1) return;
+              const cx = rawX.get();
+              const cy = rawY.get();
+              const target = document.elementFromPoint(cx, cy) as HTMLElement | null;
+              const info = getInteractiveTarget(target);
+              if (info.isInteractive) {
+                setVariant(info.variant);
+              } else if (info.variant !== 'default') {
+                setVariant(info.variant);
+              } else {
+                setVariant('default');
+              }
+            }, 260);
+          } else {
+            const target = document.elementFromPoint(first.clientX, first.clientY) as HTMLElement | null;
+            const info = getInteractiveTarget(target);
+            if (info.isInteractive) {
+              setVariant(info.variant);
+            } else if (info.variant !== 'default') {
+              setVariant(info.variant);
+            } else {
+              setVariant('default');
+            }
           }
         }
         return;
       }
 
+      if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
+      multiTouchCooldownUntilRef.current = 0;
       setExtraTouches([]);
       primaryTouchIdRef.current = null;
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
@@ -431,10 +467,12 @@ export default function CustomCursor() {
     const handleTouchCancel = () => {
       activeTouchCountRef.current = 0;
       primaryTouchIdRef.current = null;
+      multiTouchCooldownUntilRef.current = 0;
       setExtraTouches([]);
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+      if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
       setIsTouchDragging(false);
       setMobileTapState('out');
       hiddenTimerRef.current = setTimeout(() => {
@@ -457,6 +495,7 @@ export default function CustomCursor() {
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
       if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+      if (multiTouchResumeTimerRef.current) clearTimeout(multiTouchResumeTimerRef.current);
     };
   }, [setVariant, x, y, rawX, rawY, velocity, wrapperX, wrapperY, wrapperAngle, tailPath]);
 
