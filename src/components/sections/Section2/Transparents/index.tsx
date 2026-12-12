@@ -5,7 +5,9 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scrollManager } from '../../../../utils/ScrollManager';
 import Transparent from './Transparent';
 import type { TransparentRef } from './Transparent';
-import { globalGlassObjects, globalRefraction } from '../../../../utils/GlobalRefraction';
+import { globalGlassObjects } from '../../../../utils/RenderState';
+import { useQuality } from '../../../../hooks/useQuality';
+import { transitionQuality } from '../../../../utils/QualityManager';
 
 // Add type declaration for the custom shader material
 declare module '@react-three/fiber' {
@@ -20,14 +22,13 @@ const Transparents = () => {
   const cylinderRef = useRef<TransparentRef>(null);
 
   const { viewport } = useThree();
+  const { quality } = useQuality();
+  const { cylinderCurves, cylinderBevels } = transitionQuality[quality];
   
   React.useEffect(() => {
-    if (groupRef.current) {
-      globalGlassObjects.add(groupRef.current);
-      return () => {
-        globalGlassObjects.delete(groupRef.current!);
-      };
-    }
+    const group = groupRef.current!;
+    globalGlassObjects.add(group);
+    return () => { globalGlassObjects.delete(group); };
   }, []);
 
   // Calculate portraitWeight (0 = landscape desktop, 1 = portrait mobile)
@@ -53,8 +54,8 @@ const Transparents = () => {
       bevelEnabled: true,
       bevelThickness: 0.15,
       bevelSize: 0.15,
-      bevelSegments: 32, // Reduced from 16 (huge performance win for mergeVertices)
-      curveSegments: 128 // Reduced from 32
+      bevelSegments: cylinderBevels,
+      curveSegments: cylinderCurves
     });
     geometry.center(); 
     geometry.rotateX(Math.PI / 2);
@@ -64,7 +65,9 @@ const Transparents = () => {
     geometry.computeVertexNormals();
 
     return geometry;
-  }, []);
+  }, [cylinderCurves, cylinderBevels]);
+
+  React.useEffect(() => () => roundedCylinderGeometry.dispose(), [roundedCylinderGeometry]);
 
   useFrame((state) => {
     // FBO Render Pass is now handled globally
@@ -80,7 +83,6 @@ const Transparents = () => {
       [cubeRef, cylinderRef].forEach((childRef) => {
         if (childRef.current?.materialRef.current) {
           const mat = childRef.current.materialRef.current;
-          mat.uSceneTex = globalRefraction.texture;
           mat.time = time;
           mat.winResolution.set(state.size.width * state.viewport.dpr, state.size.height * state.viewport.dpr);
           

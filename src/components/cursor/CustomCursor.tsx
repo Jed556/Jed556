@@ -167,7 +167,9 @@ export default function CustomCursor() {
   // Touch handlers for mobile: show on tap with in/out animation, follow finger with desktop physics during swipe
   useEffect(() => {
     const handleTouchStart = (e: TouchEvent) => {
-      if (variant === 'loading') return;
+      // Card activation changes the variant while the tap's exit timer is pending.
+      // Read the latest value without reinstalling listeners and cancelling that timer.
+      if (variantRef.current === 'loading') return;
       if (e.touches.length === 0) return;
 
       const touch = e.touches[0];
@@ -177,9 +179,7 @@ export default function CustomCursor() {
       touchStartPos.current = { x: tapX, y: tapY, time: Date.now() };
       isSwipingRef.current = false;
 
-      if (!isMobile) {
-        setIsMobile(true);
-      }
+      setIsMobile(true);
 
       // Snap cursor coordinates immediately to tap position
       wrapperX.set(tapX);
@@ -326,7 +326,7 @@ export default function CustomCursor() {
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
     };
-  }, [isMobile, setVariant, variant, x, y, rawX, rawY, velocity, wrapperX, wrapperY, wrapperAngle]);
+  }, [setVariant, x, y, rawX, rawY, velocity, wrapperX, wrapperY, wrapperAngle]);
 
   // Desktop mouse offscreen handling
   useEffect(() => {

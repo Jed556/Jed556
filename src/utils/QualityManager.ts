@@ -3,6 +3,12 @@ import { getGPUTier, type TierResult } from 'detect-gpu';
 export type QualityTier = 'low' | 'medium' | 'high';
 export type QualityMode = 'auto' | 'low' | 'medium' | 'high';
 
+export const transitionQuality = {
+  low:    { glassSamples: 3, cylinderCurves: 24, cylinderBevels: 4, trailPoints: 8 },
+  medium: { glassSamples: 6, cylinderCurves: 48, cylinderBevels: 8, trailPoints: 16 },
+  high:   { glassSamples: 16, cylinderCurves: 128, cylinderBevels: 32, trailPoints: 40 },
+} as const;
+
 export interface QualityConfig {
   tier: number;
   isMobile: boolean;

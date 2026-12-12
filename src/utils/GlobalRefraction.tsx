@@ -1,61 +1,70 @@
-import React, { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useFBO } from '@react-three/drei';
-import * as THREE from 'three';
-
-export const globalGlassObjects = new Set<THREE.Object3D>();
-
-export const globalRefraction = {
-  texture: null as THREE.Texture | null,
-};
-
-import { globalRenderState } from './RenderState';
-export { globalRenderState } from './RenderState';
+import type { Object3D } from 'three';
+import { useQuality } from '../hooks/useQuality';
+import { transitionQuality } from './QualityManager';
+import { globalGlassObjects, globalRefraction, globalRenderState } from './RenderState';
 
 export const RefractionManager = () => {
   const { gl, size, viewport } = useThree();
-  const effectiveDpr = viewport.dpr || 1;
-  
-  // Use half resolution for the FBO to drastically improve performance (blur covers up low res)
-  const fbo = useFBO((size.width * effectiveDpr) / 2, (size.height * effectiveDpr) / 2);
+  const { quality } = useQuality();
+  const visibleGlass = useRef<Object3D[]>([]);
+  const width = Math.floor(size.width * viewport.dpr);
+  const height = Math.floor(size.height * viewport.dpr);
+  const intro = useFBO(width, height);
+  const refraction = useFBO(Math.ceil(width / 2), Math.ceil(height / 2));
 
-  useFrame((state) => {
-    // Check if any registered glass objects are actually visible
-    let hasVisibleGlass = false;
-    globalGlassObjects.forEach((obj) => {
-      if (obj.visible) hasVisibleGlass = true;
-    });
+  useEffect(() => {
+    gl.initRenderTarget(refraction);
+  }, [gl, refraction, width, height]);
 
-    if (hasVisibleGlass) {
-      // 1. Hide ALL glass objects globally
-      globalGlassObjects.forEach((obj) => {
-        // We store their original visibility so we don't accidentally unhide something 
-        // that was hidden by its own section logic (e.g. scrolled out of view)
-        obj.userData.wasVisible = obj.visible;
-        obj.visible = false;
-      });
+  useFrame(({ scene, camera }) => {
+    const { lens } = globalRenderState;
+    const target = lens ? intro : refraction;
+    globalRefraction.samples.value = transitionQuality[quality].glassSamples;
+    globalRefraction.texture.value = target.texture;
 
-      // 2. Render the clean background scene (without glass) to the FBO
-      state.gl.setRenderTarget(fbo);
-      state.gl.render(state.scene, state.camera);
-      state.gl.setRenderTarget(null);
-
-      // 3. Restore visibility state
-      globalGlassObjects.forEach((obj) => {
-        if (obj.userData.wasVisible !== undefined) {
-          obj.visible = obj.userData.wasVisible;
-        }
-      });
-
-      // 4. Update the global texture reference
-      globalRefraction.texture = fbo.texture;
+    // During the overlap the lens and the glass share a single clean capture.
+    // This keeps Three's transmission buffer at one size while the intro is visible.
+    const visible = visibleGlass.current;
+    visible.length = 0;
+    for (const group of globalGlassObjects) {
+      if (group.visible) {
+        visible.push(group);
+        group.visible = false;
+      }
     }
 
-    // 5. Render final scene to screen ONLY if Section 1's ForcefieldLens isn't handling it
-    if (!globalRenderState.isSection1Active) {
-      state.gl.render(state.scene, state.camera);
+    if (lens || visible.length) {
+      gl.setRenderTarget(target);
+      try {
+        gl.render(scene, camera);
+      } finally {
+        gl.setRenderTarget(null);
+        for (const group of visible) group.visible = true;
+      }
     }
-  }, 1); // Render Priority 1: Execute after all priority 0 updates and take over the render loop
+
+    if (!lens) {
+      gl.render(scene, camera);
+      return;
+    }
+
+    // The lens fills the screen. Only the foreground glass needs drawing over it.
+    lens.material.uniforms.tDiffuse.value = intro.texture;
+    lens.material.uniforms.resolution.value.set(width, height);
+    const autoClear = gl.autoClear;
+    lens.visible = true;
+    try {
+      gl.render(lens, camera);
+      gl.autoClear = false;
+      for (const group of visible) gl.render(group, camera);
+    } finally {
+      lens.visible = false;
+      gl.autoClear = autoClear;
+    }
+  }, 1);
 
   return null;
 };

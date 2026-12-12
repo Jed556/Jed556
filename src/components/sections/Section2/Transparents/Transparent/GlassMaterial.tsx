@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { shaderMaterial } from '@react-three/drei';
 import { extend } from '@react-three/fiber';
+import { globalRefraction } from '../../../../../utils/RenderState';
 
 const GlassMaterialImpl = shaderMaterial(
   {
     time: 0,
     winResolution: new THREE.Vector2(window.innerWidth, window.innerHeight),
     uSceneTex: null,
+    uSamples: 16,
     uVisibility: 0.0,
   },
   // Vertex Shader
@@ -32,6 +34,7 @@ const GlassMaterialImpl = shaderMaterial(
     uniform float time;
     uniform vec2 winResolution;
     uniform sampler2D uSceneTex;
+    uniform int uSamples;
     uniform float uVisibility;
 
     varying vec2 vUv;
@@ -87,9 +90,10 @@ const GlassMaterialImpl = shaderMaterial(
         // Distort UVs based on normal (facing away from camera distorts more)
         vec2 refractNormal = normal.xy * (1.0 - normal.z * 0.7);
 
-        // 16-sample loop for heavy chromatic blur
-        for (int i = 0; i < 16; i++) {
-            slide = float(i) / 16.0 * 0.03 + random(screenUv) * 0.007;
+        float jitter = random(screenUv) * 0.007;
+        float stepSize = 0.03 / float(uSamples);
+        for (int i = 0; i < uSamples; i++) {
+            slide = float(i) * stepSize + jitter;
 
             // Extreme chromatic splitting (B is pulled 3x further than R)
             refractUvR = refractUv - refractNormal * (refractPower + slide * 1.0);
@@ -100,7 +104,7 @@ const GlassMaterialImpl = shaderMaterial(
             refractCol.g += texture2D(uSceneTex, refractUvG).g;
             refractCol.b += texture2D(uSceneTex, refractUvB).b;
         }
-        refractCol /= 16.0;
+        refractCol /= float(uSamples);
 
         vec3 outColor = refractCol;
 
@@ -126,7 +130,13 @@ const GlassMaterialImpl = shaderMaterial(
 
         gl_FragColor = vec4(outColor, uVisibility);
     }
-  `
+  `,
+  material => {
+    // All glass reads the capture selected for this frame, including on the first swipe.
+    if (!material) return;
+    material.uniforms.uSceneTex = globalRefraction.texture;
+    material.uniforms.uSamples = globalRefraction.samples;
+  }
 );
 
 extend({ GlassMaterial: GlassMaterialImpl });

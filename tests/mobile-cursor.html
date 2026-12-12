@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Open on the Vite dev server. Simulate the canvas changing cursor on card activation. -->
+<meta charset="utf-8">
+<title>Mobile cursor regression test</title>
+<canvas width="300" height="200" data-cursor="pointer"></canvas>
+<div id="fixture"></div>
+<output>Running…</output>
+<script type="module">
+  import { createElement, useEffect } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { CursorProvider, useCursor } from '../src/context/CursorContext.tsx';
+  import CustomCursor from '../src/components/cursor/CustomCursor.tsx';
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const result = document.querySelector('output');
+  const card = document.querySelector('canvas');
+  function ReadyCursor() {
+    const { setVariant } = useCursor();
+    useEffect(() => setVariant('default'), [setVariant]);
+    return createElement(CustomCursor);
+  }
+  createRoot(document.querySelector('#fixture')).render(
+    createElement(CursorProvider, null, createElement(ReadyCursor))
+  );
+
+  function touch(type, x = 40) {
+    const event = new Event(type, { bubbles: true });
+    event.touches = type === 'touchend' ? [] : [{ clientX: x, clientY: 40 }];
+    card.dispatchEvent(event);
+  }
+  try {
+    await wait(200);
+    for (const swipe of [false, true]) {
+      card.dataset.cursor = 'pointer';
+      touch('touchstart');
+      await wait(100);
+      if (swipe) touch('touchmove', 80);
+      if (!document.querySelector('.cursor-tap-ripple')) throw Error('Missing touch feedback');
+      touch('touchend');
+      delete card.dataset.cursor;
+      window.dispatchEvent(new CustomEvent('cursor-target-change', { detail: 'default' }));
+      await wait(1150);
+      if (Number(getComputedStyle(document.querySelector('.cursor-scale-container')).opacity) > 0) {
+        throw Error('Cursor stuck after ' + (swipe ? 'swipe' : 'tap'));
+      }
+    }
+    result.textContent = 'PASS';
+  } catch (error) {
+    result.textContent = 'FAIL ' + error.message;
+    throw error;
+  }
+</script>

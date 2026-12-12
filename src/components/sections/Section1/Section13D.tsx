@@ -1,21 +1,22 @@
 import React, { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Float, Center, useFBO, Text3D } from '@react-three/drei';
+import { Float, Center, Text3D } from '@react-three/drei';
 import * as THREE from 'three';
 import { useQuality } from '../../../hooks/useQuality';
-import { globalRenderState } from '../../../utils/RenderState';
+import { transitionQuality } from '../../../utils/QualityManager';
+import { globalRenderState, type IntroLens } from '../../../utils/RenderState';
 import { scrollManager } from '../../../utils/ScrollManager';
 
 function introOpacity() {
-  return THREE.MathUtils.clamp(1 - (scrollManager.scrollValue - 0.2) * 2, 0, 1);
+  return THREE.MathUtils.clamp((0.7 - scrollManager.scrollValue) * 2, 0, 1);
 }
 
-const MAX_TRAIL = 40;
+const MAX_TRAIL = transitionQuality.high.trailPoints;
 
 const ForcefieldLens = () => {
-  const fbo = useFBO();
-  const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const meshRef = useRef<THREE.Mesh>(null);
+  const { quality } = useQuality();
+  const { trailPoints } = transitionQuality[quality];
+  const meshRef = useRef<IntroLens>(null);
   const { pointer } = useThree();
   
   // Pre-allocate fixed trail objects to eliminate GC allocation churn
@@ -33,26 +34,16 @@ const ForcefieldLens = () => {
 
   useEffect(() => {
     return () => {
-      globalRenderState.isSection1Active = false;
+      globalRenderState.lens = null;
     };
   }, []);
-
-  // Publish ownership before the refraction pass decides who draws to the screen.
-  useFrame(() => {
-    globalRenderState.isSection1Active = !!meshRef.current && introOpacity() > 0.01;
-  });
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
     const opacity = introOpacity();
+    globalRenderState.lens = opacity > 0 ? meshRef.current : null;
+    if (!globalRenderState.lens) return;
 
-    if (!meshRef.current) return;
-    meshRef.current.visible = false;
-    if (!globalRenderState.isSection1Active) {
-      // Do NOT call state.gl.render here! RefractionManager handles screen rendering when Section 1 is inactive.
-      return;
-    }
-    
     const targetX = (pointer.x * 0.5 + 0.5);
     const targetY = (pointer.y * 0.5 + 0.5);
     
@@ -101,7 +92,7 @@ const ForcefieldLens = () => {
     timeSinceLastPoint.current += dt;
     if (timeSinceLastPoint.current >= 0.025) {
       // Shift history points in-place without array reallocation or splice
-      for (let i = MAX_TRAIL - 1; i > 0; i--) {
+      for (let i = trailPoints - 1; i > 0; i--) {
         trail[i].x = trail[i - 1].x;
         trail[i].y = trail[i - 1].y;
         trail[i].age = trail[i - 1].age;
@@ -119,7 +110,7 @@ const ForcefieldLens = () => {
     }
     
     // Apply the dynamic settle time
-    for (let i = 1; i < MAX_TRAIL; i++) {
+    for (let i = 1; i < trailPoints; i++) {
       if (trail[i].age > 0) {
         trail[i].age -= dt * decayRate;
       }
@@ -134,7 +125,7 @@ const ForcefieldLens = () => {
     let maxY = -Infinity;
 
     const uPoints = trailDataArray.current;
-    for (let i = 0; i < MAX_TRAIL; i++) {
+    for (let i = 0; i < trailPoints; i++) {
       const pt = trail[i];
       if (pt.age > 0.001) {
         activeCount = i + 1;
@@ -168,32 +159,19 @@ const ForcefieldLens = () => {
       boundsVec.current.set(-1.0, -1.0, -1.0, -1.0);
     }
     
-    // Keep the intro's color pipeline consistent even when the cursor trail is idle.
-    state.gl.setRenderTarget(fbo);
-    state.gl.render(state.scene, state.camera);
-    state.gl.setRenderTarget(null);
-    meshRef.current.visible = true;
-
-    if (materialRef.current) {
-      materialRef.current.uniforms.tDiffuse.value = fbo.texture;
-      materialRef.current.uniforms.opacity.value = opacity;
-      materialRef.current.uniforms.resolution.value.set(fbo.width, fbo.height);
-      materialRef.current.uniforms.uBounds.value.copy(boundsVec.current);
-      materialRef.current.uniforms.uActiveCount.value = activeCount;
-      materialRef.current.uniforms.trailData.value = uPoints;
-    }
-
-    // Only the fade into section 2 needs the scene behind the lens.
-    state.gl.render(opacity === 1 ? meshRef.current : state.scene, state.camera);
-    meshRef.current.visible = false;
-  }, 2);
+    const { uniforms } = globalRenderState.lens.material;
+    uniforms.opacity.value = opacity;
+    uniforms.uBounds.value.copy(boundsVec.current);
+    uniforms.uActiveCount.value = activeCount;
+    uniforms.trailData.value = uPoints;
+  });
 
   return (
     <mesh ref={meshRef} position={[0, 0, 14]} visible={false}>
       <planeGeometry args={[100, 100]} />
       <shaderMaterial
-        ref={materialRef}
-        transparent
+        depthWrite={false}
+        depthTest={false}
         uniforms={{
           tDiffuse: { value: null },
           opacity: { value: 0 },
@@ -234,7 +212,6 @@ const ForcefieldLens = () => {
             if (aspectUv.x < uBounds.x || aspectUv.x > uBounds.z ||
                 aspectUv.y < uBounds.y || aspectUv.y > uBounds.w) {
               gl_FragColor = texture2D(tDiffuse, screenUv);
-              gl_FragColor.a *= opacity;
               return;
             }
             
@@ -290,7 +267,6 @@ const ForcefieldLens = () => {
             float mag = length(vel);
             if (mag < 0.0001) {
               gl_FragColor = texture2D(tDiffuse, screenUv);
-              gl_FragColor.a *= opacity;
               return;
             }
             
@@ -308,7 +284,11 @@ const ForcefieldLens = () => {
                 finalColor = mix(finalColor, sampleCol, bandOpacity);
             }
             
-            gl_FragColor = vec4(finalColor, opacity);
+            // Fade the distortion against the same frame instead of drawing the scene twice.
+            if (opacity < 1.0) {
+              finalColor = mix(texture2D(tDiffuse, screenUv).rgb, finalColor, opacity);
+            }
+            gl_FragColor = vec4(finalColor, 1.0);
           }
         `}
       />
@@ -318,12 +298,14 @@ const ForcefieldLens = () => {
 
 const InteractiveCircle = ({ initialPos, size, color, floatSpeed, floatOffset, mobilePush = 0 }: { initialPos: [number, number, number], size: number, color: string, floatSpeed: number, floatOffset: number, mobilePush?: number }) => {
   const { circleSegments } = useQuality();
-  const meshRef = useRef<THREE.Mesh>(null);
+  const meshRef = useRef<THREE.Mesh<THREE.CircleGeometry, THREE.MeshPhysicalMaterial>>(null);
   const target = useRef(new THREE.Vector3(...initialPos));
   const vec = new THREE.Vector3();
 
   useFrame((state) => {
-    if (!meshRef.current) return;
+    const opacity = introOpacity();
+    if (!meshRef.current || opacity === 0) return;
+    meshRef.current.material.opacity = opacity;
 
     // Responsive scaling for the individual circle (clamped 0.7 to 1.0)
     const desiredScale = THREE.MathUtils.clamp(state.viewport.width / 18, 0.7, 1.0);

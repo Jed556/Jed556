@@ -1132,6 +1132,14 @@ const AnimatedDynamicType = ({ activeType }: any) => {
 };
 
 const Section2 = () => {
+  const section = useRef<THREE.Group>(null);
+  const { gl, camera, scene } = useThree();
+
+  // Include the hidden glass and marquee while the intro is still loading.
+  useEffect(() => {
+    if (section.current) void gl.compileAsync(section.current, camera, scene);
+  }, [gl, camera, scene]);
+
   const [activeType, setActiveType] = useState("Check out my works");
 
   useFrame(() => {
@@ -1173,7 +1181,7 @@ const Section2 = () => {
   });
 
   return (
-    <>
+    <group ref={section}>
       <Transparents />
 
       {/* Sync background perfectly to scroll physics so it holds during Scene 3 and exits at Scene 4 */}
@@ -1213,7 +1221,7 @@ const Section2 = () => {
           />
         </MainTitleGroup>
       </ResponsiveTextGroup>
-    </>
+    </group>
   );
 };
 

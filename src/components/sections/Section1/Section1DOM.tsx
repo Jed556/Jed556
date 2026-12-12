@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { scrollManager } from '../../../utils/ScrollManager';
 import ScrambleText from '../../ui/ScrambleText';
 import { useScrollState } from '../../../utils/useScrollState';
 
@@ -76,7 +77,8 @@ const LiveTime: React.FC<{ startAnimation: boolean }> = ({ startAnimation }) => 
 };
 
 const Section1DOM: React.FC<Section1DOMProps> = ({ startAnimation = true }) => {
-  const scrollValue = useScrollState(state => Math.min(0.7, state.scrollValue));
+  const isVisible = useScrollState(state => state.scrollValue < 0.7);
+  const overlay = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   useEffect(() => {
@@ -91,23 +93,28 @@ const Section1DOM: React.FC<Section1DOMProps> = ({ startAnimation = true }) => {
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
 
-  // Delay opacity fade to match the 3D text
-  const opacity = Math.max(0, Math.min(1, 1 - (scrollValue - 0.2) * 2.0));
-  const isVisible = scrollValue < 0.7;
+  // Only mount/unmount at the boundary. The overlay tracks the 3D intro between frames.
+  useLayoutEffect(() => {
+    const element = overlay.current;
+    if (!element) return;
+    const update = () => {
+      const scroll = scrollManager.scrollValue;
+      element.style.opacity = String(Math.max(0, Math.min(1, 1 - (scroll - 0.2) * 2)));
+      element.style.transform = `scale(${1 - scroll * 0.15})`;
+    };
+    update();
+    scrollManager.addEventListener('scrollUpdate', update);
+    return () => scrollManager.removeEventListener('scrollUpdate', update);
+  }, [isVisible]);
 
   if (!isVisible) return null;
 
-  // Scale down slowly as we scroll to create a 'move back' parallax effect
-  const scale = 1 - scrollValue * 0.15;
-
   return (
-    <div style={{
+    <div ref={overlay} style={{
       position: 'fixed',
       top: 0, left: 0, width: '100vw', height: '100vh',
       pointerEvents: 'none', // let clicks pass through to 3D/borders
       zIndex: 10,
-      opacity: opacity,
-      transform: `scale(${scale})`,
       transformOrigin: 'center center',
       fontFamily: "'Space Mono', monospace",
       color: '#111111',

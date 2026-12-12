@@ -7,7 +7,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scrollManager } from '../../../utils/ScrollManager';
 import { MAX_SCROLL } from '../../../data/projects';
 import '../Section2/Transparents/Transparent/GlassMaterial'; // Ensure shader is loaded
-import { globalGlassObjects, globalRefraction } from '../../../utils/GlobalRefraction';
+import { globalGlassObjects } from '../../../utils/RenderState';
 
 const CARD_SPACING = 6.5;
 // The total vertical distance we scroll through
@@ -184,12 +184,9 @@ export const GlassObjects = () => {
   const velocityRef = useRef(0);
 
   useEffect(() => {
-    if (groupRef.current) {
-      globalGlassObjects.add(groupRef.current);
-      return () => {
-        globalGlassObjects.delete(groupRef.current!);
-      };
-    }
+    const group = groupRef.current!;
+    globalGlassObjects.add(group);
+    return () => { globalGlassObjects.delete(group); };
   }, []);
 
   // Procedurally generate objects layout
@@ -306,7 +303,6 @@ export const GlassObjects = () => {
       objectsRef.current.forEach((ref) => {
         if (ref?.materialRef.current) {
           const mat = ref.materialRef.current;
-          mat.uSceneTex = globalRefraction.texture;
           mat.time = time;
           mat.winResolution.set(state.size.width * state.viewport.dpr, state.size.height * state.viewport.dpr);
           if (mat.type === 'ShaderMaterial' && mat.uniforms.uVisibility) {
