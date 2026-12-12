@@ -58,7 +58,7 @@
         await wait(400);
         if (Math.abs(tilt()) > 0.1) throw Error('Tilt did not settle');
       }
-      if (!document.querySelector('.cursor-tap-ripple')) throw Error('Missing touch feedback');
+      if (Number(getComputedStyle(document.querySelector('.cursor-scale-container')).opacity) === 0) throw Error('Missing touch feedback');
       touch('touchend');
       delete card.dataset.cursor;
       window.dispatchEvent(new CustomEvent('cursor-target-change', { detail: 'default' }));

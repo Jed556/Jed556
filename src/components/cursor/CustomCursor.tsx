@@ -690,48 +690,6 @@ export default function CustomCursor() {
           },
         }}
       >
-        {isMobile && mobileTapState === 'in' && (
-          <motion.div
-            key={`in-ripple-${tapKey}`}
-            className="cursor-tap-ripple"
-            initial={{ scale: 0.4, opacity: 0.75 }}
-            animate={{ scale: 2.2, opacity: 0 }}
-            transition={{ duration: 0.38, ease: 'easeOut' }}
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              x: '-50%',
-              y: '-50%',
-              width: isClickable ? 56 : 28,
-              height: isClickable ? 56 : 28,
-              borderRadius: '50%',
-              border: '1.5px solid #ffffff',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-        {isMobile && mobileTapState === 'out' && (
-          <motion.div
-            key={`exit-ripple-${tapKey}`}
-            className="cursor-exit-ripple"
-            initial={{ scale: 0.8, opacity: 0.8 }}
-            animate={{ scale: 2.4, opacity: 0 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              x: '-50%',
-              y: '-50%',
-              width: isClickable ? 56 : 28,
-              height: isClickable ? 56 : 28,
-              borderRadius: '50%',
-              border: '1.5px solid #ffffff',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
         <motion.div
           className="custom-cursor"
           initial={variant}
@@ -908,24 +866,6 @@ export default function CustomCursor() {
               },
             }}
           >
-            <motion.div
-              className="cursor-tap-ripple"
-              initial={{ scale: 0.4, opacity: 0.75 }}
-              animate={{ scale: 2.2, opacity: 0 }}
-              transition={{ duration: 0.38, ease: 'easeOut' }}
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                x: '-50%',
-                y: '-50%',
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                border: '1.5px solid #ffffff',
-                pointerEvents: 'none',
-              }}
-            />
             <div
               className="custom-cursor"
               style={{
