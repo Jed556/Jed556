@@ -148,13 +148,14 @@ export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProp
     const dy = end.y - start.y;
     if (!moved.current && Math.hypot(dx, dy) < 4) return;
     moved.current = true;
-    setGrabbing(true);
     points.set(event.pointerId, end);
     const other = [...points.values()].find(point => point !== end);
     if (!other) {
+      setGrabbing(true);
       zoom(1, 0, 0, dx, dy);
       return;
     }
+    setGrabbing(false);
     const before = Math.hypot(start.x - other.x, start.y - other.y);
     const after = Math.hypot(end.x - other.x, end.y - other.y);
     const x = (start.x + other.x - dialog.current!.clientWidth) / 2;
@@ -261,7 +262,11 @@ export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProp
           (event.target as Element).setPointerCapture(event.pointerId);
           moved.current = pointers.current.size > 0;
           pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-          if (event.target === image.current) setGrabbing(true);
+          if (pointers.current.size >= 2) {
+            setGrabbing(false);
+          } else if (event.pointerType !== 'touch' && event.target === image.current) {
+            setGrabbing(true);
+          }
           setSmooth(false);
         }}
         onPointerMove={move}
@@ -275,7 +280,7 @@ export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProp
       >
         <img
           ref={image}
-          data-cursor="grab"
+          data-cursor={grabbing ? 'grabbing' : 'grab'}
           crossOrigin="anonymous"
           src={src}
           alt={alt}

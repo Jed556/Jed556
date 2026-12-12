@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, useMotionValue, useAnimationFrame, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useMotionValue, useAnimationFrame, useTransform } from 'framer-motion';
 import { useCursor } from '../../context/CursorContext';
 import type { CursorVariant } from '../../context/CursorContext';
 import { useMousePosition } from '../../hooks/useMousePosition';
@@ -104,15 +104,23 @@ export default function CustomCursor() {
   // Mobile tap animation state: 'hidden' -> 'in' -> 'out' -> 'hidden'
   const [mobileTapState, setMobileTapState] = useState<'hidden' | 'in' | 'out'>('hidden');
   const [tapKey, setTapKey] = useState(0);
+  const [isTouchDragging, setIsTouchDragging] = useState(false);
+  const [extraTouches, setExtraTouches] = useState<Array<{ id: number; x: number; y: number }>>([]);
 
   const outTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hiddenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchDragIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const primaryTouchIdRef = useRef<number | null>(null);
+  const extraTouchNodesRef = useRef(new Map<number, HTMLDivElement>());
+  const activeTouchCountRef = useRef(0);
   const touchStartPos = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
 
   // Whether the cursor is currently representing a clickable interactive element
   const isClickable = variant === 'pointer' || variant === 'expand';
   const isGrab = variant === 'grab' || variant === 'grabbing';
-  const isGrabbing = variant === 'grabbing' || (variant === 'grab' && isMouseDown);
+  const isGrabbing = isMobile
+    ? (isGrab && isTouchDragging)
+    : (variant === 'grabbing' || (variant === 'grab' && isMouseDown));
 
   // Track if cursor has entered clickable state at least once to avoid initial load intro morph
   const hasInteractedRef = useRef(false);
@@ -193,37 +201,68 @@ export default function CustomCursor() {
 
   // Touch handlers for mobile: show on tap with in/out animation, follow finger with desktop physics during swipe
   useEffect(() => {
+    const syncExtraTouches = (touches: TouchList) => {
+      const next: Array<{ id: number; x: number; y: number }> = [];
+      for (let i = 1; i < touches.length; i++) {
+        const t = touches[i];
+        next.push({ id: t.identifier ?? i, x: t.clientX, y: t.clientY });
+      }
+      setExtraTouches(next);
+    };
+
+    const snapPrimary = (clientX: number, clientY: number) => {
+      wrapperX.set(clientX);
+      wrapperY.set(clientY);
+      wrapperAngle.set(0);
+      tail.current.length = 0;
+      tailPath.set('');
+      rawX.set(clientX);
+      rawY.set(clientY);
+      if (typeof (x as any).jump === 'function') {
+        (x as any).jump(clientX);
+        (y as any).jump(clientY);
+      } else {
+        x.set(clientX);
+        y.set(clientY);
+      }
+      velocity.set(0);
+    };
+
     const handleTouchStart = (e: TouchEvent) => {
       // Card activation changes the variant while the tap's exit timer is pending.
       // Read the latest value without reinstalling listeners and cancelling that timer.
       if (variantRef.current === 'loading') return;
       if (e.touches.length === 0) return;
 
+      activeTouchCountRef.current = e.touches.length;
+      setIsMobile(true);
+
+      // Multi-finger gesture (e.g. pinch-to-zoom setup): spawn normal circle cursors per finger.
+      if (e.touches.length >= 2) {
+        if (outTimerRef.current) clearTimeout(outTimerRef.current);
+        if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+        if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+        setIsTouchDragging(false);
+        setVariant('default');
+        setMobileTapState('in');
+        syncExtraTouches(e.touches);
+        return;
+      }
+
+      setExtraTouches([]);
+      if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+      setIsTouchDragging(false);
+
       const touch = e.touches[0];
       const tapX = touch.clientX;
       const tapY = touch.clientY;
+      primaryTouchIdRef.current = touch.identifier ?? 0;
 
       touchStartPos.current = { x: tapX, y: tapY, time: Date.now() };
       isSwipingRef.current = false;
 
-      setIsMobile(true);
-
       // Snap cursor coordinates immediately to tap position
-      wrapperX.set(tapX);
-      wrapperY.set(tapY);
-      wrapperAngle.set(0);
-      tail.current.length = 0;
-      tailPath.set('');
-      rawX.set(tapX);
-      rawY.set(tapY);
-      if (typeof (x as any).jump === 'function') {
-        (x as any).jump(tapX);
-        (y as any).jump(tapY);
-      } else {
-        x.set(tapX);
-        y.set(tapY);
-      }
-      velocity.set(0);
+      snapPrimary(tapX, tapY);
 
       // Check element under tap for cursor variant (e.g. pointer for buttons/cards)
       const target = document.elementFromPoint(tapX, tapY) as HTMLElement | null;
@@ -244,21 +283,39 @@ export default function CustomCursor() {
       setTapKey((k) => k + 1);
       setMobileTapState('in');
 
-      // Schedule "out" animation after a while (~550ms) for stationary tap
-      outTimerRef.current = setTimeout(() => {
-        if (!isSwipingRef.current) {
-          setMobileTapState('out');
-          hiddenTimerRef.current = setTimeout(() => {
-            setMobileTapState('hidden');
-            setVariant('default');
-          }, 350);
-        }
-      }, 550);
+      // Keep the open hand visible while a finger holds on a grabbable image.
+      if (info.variant !== 'grab' && info.variant !== 'grabbing') {
+        outTimerRef.current = setTimeout(() => {
+          if (!isSwipingRef.current) {
+            setMobileTapState('out');
+            hiddenTimerRef.current = setTimeout(() => {
+              setMobileTapState('hidden');
+              setVariant('default');
+            }, 350);
+          }
+        }, 550);
+      }
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 0) return;
       const touch = e.touches[0];
+      rawX.set(touch.clientX);
+      rawY.set(touch.clientY);
+
+      if (e.touches.length >= 2) {
+        for (let i = 1; i < e.touches.length; i++) {
+          const t = e.touches[i];
+          const node = extraTouchNodesRef.current.get(t.identifier ?? i);
+          if (node) {
+            node.style.transform = `translate3d(${t.clientX}px, ${t.clientY}px, 0)`;
+          }
+        }
+        setIsTouchDragging(false);
+        setVariant('default');
+        return;
+      }
+
       const dx = touch.clientX - touchStartPos.current.x;
       const dy = touch.clientY - touchStartPos.current.y;
       const dist = Math.hypot(dx, dy);
@@ -282,30 +339,70 @@ export default function CustomCursor() {
         // Check if swiping over interactive elements
         const target = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
         const info = getInteractiveTarget(target);
-        if (info.isInteractive) {
-          setVariant(info.variant);
-        } else if (info.variant !== 'default') {
-          setVariant(info.variant);
+        if (info.variant === 'grab' || info.variant === 'grabbing') {
+          setVariant('grab');
+          setIsTouchDragging(true);
+          if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+          touchDragIdleTimerRef.current = setTimeout(() => {
+            setIsTouchDragging(false);
+          }, 160);
         } else {
-          setVariant('default');
+          if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+          setIsTouchDragging(false);
+          if (info.isInteractive) {
+            setVariant(info.variant);
+          } else if (info.variant !== 'default') {
+            setVariant(info.variant);
+          } else {
+            setVariant('default');
+          }
+
+          // If user pauses their finger mid-swipe for 600ms, gently animate out
+          outTimerRef.current = setTimeout(() => {
+            setMobileTapState('out');
+            hiddenTimerRef.current = setTimeout(() => {
+              setMobileTapState('hidden');
+            }, 350);
+          }, 600);
         }
-
-        // If user pauses their finger mid-swipe for 600ms, gently animate out
-        outTimerRef.current = setTimeout(() => {
-          setMobileTapState('out');
-          hiddenTimerRef.current = setTimeout(() => {
-            setMobileTapState('hidden');
-          }, 350);
-        }, 600);
       }
-
-      rawX.set(touch.clientX);
-      rawY.set(touch.clientY);
     };
 
-    const handleTouchEnd = () => {
+    const handleTouchEnd = (e: TouchEvent) => {
+      activeTouchCountRef.current = e.touches.length;
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+
+      if (e.touches.length > 0) {
+        syncExtraTouches(e.touches);
+        const first = e.touches[0];
+        const firstId = first.identifier ?? 0;
+        if (firstId !== primaryTouchIdRef.current) {
+          primaryTouchIdRef.current = firstId;
+          snapPrimary(first.clientX, first.clientY);
+        }
+        if (e.touches.length === 1) {
+          touchStartPos.current = { x: first.clientX, y: first.clientY, time: Date.now() };
+          isSwipingRef.current = false;
+          if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+          setIsTouchDragging(false);
+          const target = document.elementFromPoint(first.clientX, first.clientY) as HTMLElement | null;
+          const info = getInteractiveTarget(target);
+          if (info.isInteractive) {
+            setVariant(info.variant);
+          } else if (info.variant !== 'default') {
+            setVariant(info.variant);
+          } else {
+            setVariant('default');
+          }
+        }
+        return;
+      }
+
+      setExtraTouches([]);
+      primaryTouchIdRef.current = null;
+      if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+      setIsTouchDragging(false);
 
       if (isSwipingRef.current) {
         // User was swiping: immediately trigger the distinct out animation
@@ -332,8 +429,13 @@ export default function CustomCursor() {
     };
 
     const handleTouchCancel = () => {
+      activeTouchCountRef.current = 0;
+      primaryTouchIdRef.current = null;
+      setExtraTouches([]);
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+      if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
+      setIsTouchDragging(false);
       setMobileTapState('out');
       hiddenTimerRef.current = setTimeout(() => {
         setMobileTapState('hidden');
@@ -354,6 +456,7 @@ export default function CustomCursor() {
       window.removeEventListener('touchcancel', handleTouchCancel);
       if (outTimerRef.current) clearTimeout(outTimerRef.current);
       if (hiddenTimerRef.current) clearTimeout(hiddenTimerRef.current);
+      if (touchDragIdleTimerRef.current) clearTimeout(touchDragIdleTimerRef.current);
     };
   }, [setVariant, x, y, rawX, rawY, velocity, wrapperX, wrapperY, wrapperAngle, tailPath]);
 
@@ -550,15 +653,16 @@ export default function CustomCursor() {
   const scaleY = useTransform(velocity, (v) => (isClickable || isGrab) ? 1 : 1 - Math.min((v / REFERENCE_HZ) * 0.02, 0.3));
 
   return createPortal(
-    <motion.div
-      className="cursor-wrapper"
-      style={{
-        x: wrapperX,
-        y: wrapperY,
-        rotate: wrapperAngle,
-        transformOrigin: '0 0',
-      }}
-    >
+    <>
+      <motion.div
+        className="cursor-wrapper"
+        style={{
+          x: wrapperX,
+          y: wrapperY,
+          rotate: wrapperAngle,
+          transformOrigin: '0 0',
+        }}
+      >
       <motion.div
         key={isMobile ? `mobile-cursor-${tapKey}` : 'desktop-cursor'}
         className="cursor-scale-container"
@@ -770,7 +874,73 @@ export default function CustomCursor() {
           )}
         </motion.div>
       </motion.div>
-    </motion.div>,
+    </motion.div>
+    <AnimatePresence>
+      {extraTouches.map(touch => (
+        <div
+          key={touch.id}
+          className="cursor-wrapper"
+          ref={el => {
+            if (el) extraTouchNodesRef.current.set(touch.id, el);
+            else extraTouchNodesRef.current.delete(touch.id);
+          }}
+          style={{ transform: `translate3d(${touch.x}px, ${touch.y}px, 0)` }}
+        >
+          <motion.div
+            className="cursor-scale-container"
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{
+              scale: [0, 1.25, 1],
+              opacity: [0, 1, 1],
+              transition: {
+                duration: 0.22,
+                times: [0, 0.6, 1],
+                ease: [0.16, 1, 0.3, 1],
+              },
+            }}
+            exit={{
+              scale: [1, 1.25, 0],
+              opacity: [1, 0.9, 0],
+              transition: {
+                duration: 0.28,
+                times: [0, 0.3, 1],
+                ease: 'easeOut',
+              },
+            }}
+          >
+            <motion.div
+              className="cursor-tap-ripple"
+              initial={{ scale: 0.4, opacity: 0.75 }}
+              animate={{ scale: 2.2, opacity: 0 }}
+              transition={{ duration: 0.38, ease: 'easeOut' }}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                x: '-50%',
+                y: '-50%',
+                width: 28,
+                height: 28,
+                borderRadius: '50%',
+                border: '1.5px solid #ffffff',
+                pointerEvents: 'none',
+              }}
+            />
+            <div
+              className="custom-cursor"
+              style={{
+                transform: 'translate(-50%, -50%)',
+                width: radius * 2,
+                height: radius * 2,
+                borderRadius: '50%',
+                backgroundColor: '#ffffff',
+              }}
+            />
+          </motion.div>
+        </div>
+      ))}
+    </AnimatePresence>
+    </>,
     portalContainer ?? document.body
   );
 }
