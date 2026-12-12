@@ -81,7 +81,7 @@ const useMarqueeTexture = () => {
 const textureCache = new Map<string, THREE.CanvasTexture>();
 const sharedPlaneGeometry = new THREE.PlaneGeometry(1, 1);
 
-const InstancedProjectsBackground = ({ scrollValue }: { scrollValue: number }) => {
+const InstancedProjectsBackground = () => {
   const width = 5500;
   const height = 1300;
   const font = 'italic 400 780px "Impact", sans-serif';
@@ -215,6 +215,7 @@ const InstancedProjectsBackground = ({ scrollValue }: { scrollValue: number }) =
   }, [scaleX, scaleY]);
 
   useFrame(() => {
+    const scrollValue = scrollManager.scrollValue;
     let progress = scrollValue;
     if (scrollValue >= 0 && scrollValue <= 1.0) {
       progress = Math.max(0, (scrollValue - 0.3) / 0.7);
@@ -287,7 +288,7 @@ const SCROLL_SPEED_MIN = 0.3; // Minimum speed multiplier for a text row
 const SCROLL_SPEED_MAX = 7.0; // Maximum speed multiplier for a text row
 
 
-const CurvedMarquee = (props: any & { active?: boolean }) => {
+const CurvedMarquee = () => {
   const meshRef = useRef<THREE.Mesh>(null);
   const { tex: baseTexture } = useMarqueeTexture();
   const { viewport } = useThree();
@@ -513,9 +514,10 @@ geo.setAttribute('aSkew', new THREE.BufferAttribute(new Float32Array(skewArray),
     if (material) {
       material.uniforms.time.value = state.clock.elapsedTime;
       
-      let progress = props.scrollValue;
-      if (props.scrollValue >= 0 && props.scrollValue <= 1.0) {
-        progress = Math.max(0, (props.scrollValue - 0.2) / 0.8);
+      const scrollValue = scrollManager.scrollValue;
+      let progress = scrollValue;
+      if (scrollValue >= 0 && scrollValue <= 1.0) {
+        progress = Math.max(0, (scrollValue - 0.2) / 0.8);
       }
       
       let targetVisibility = 1.0;
@@ -549,15 +551,16 @@ geo.setAttribute('aSkew', new THREE.BufferAttribute(new Float32Array(skewArray),
         targetVisibility = 1.0 - fadePhase;
       }
       
+      if (meshRef.current) meshRef.current.visible = targetVisibility > 0;
       material.uniforms.uVisibility.value = targetVisibility;
       material.uniforms.uSlide.value = targetSlide;
       
       // Mask out the bottom of the wall as we enter Scene 4 (scrollValue > 2.0)
       let maskY = -50.0; // Way below the screen, effectively disabled
       let transitionProgress = 0.0;
-      if (props.scrollValue > 2.0) {
+      if (scrollValue > 2.0) {
         // Transition into Scene 4 (scrollValue 2.0 -> 3.0)
-        const scene4Progress = Math.min(1.0, props.scrollValue - 2.0);
+        const scene4Progress = Math.min(1.0, scrollValue - 2.0);
         transitionProgress = scene4Progress;
         // Move the mask from -30 up to -10.0 (which is safely above the terrain but leaves the text visible)
         maskY = -30.0 + (scene4Progress * 20.0);
@@ -591,13 +594,11 @@ const CanvasText = ({
   outline = false,
   width = 1024,
   height = 512,
-  viewingState = 'ready', // 'ready' | 'viewing' | 'passed'
   animationType = 'fade-up', // 'fade-up' | 'slide' | 'main-title'
-  scrollValue = 0,
   textAlign = 'center', // 'center' | 'left' | 'right' | 'staggered'
   maxWidth,
   lineHeight = 1.0,
-  extraOpacity = 1.0,
+  opacityRef,
   velocityRef,
   ...meshProps
 }: any) => {
@@ -780,7 +781,7 @@ const CanvasText = ({
     const dt = Math.min(delta, 0.1);
     if (materialRef.current && meshRef.current) {
       // sectionViewing: 0 (ready), 1 (viewing), 2 (passed)
-      const targetViewing = viewingState === 'ready' ? 0 : viewingState === 'viewing' ? 1 : 2;
+      const targetViewing = Math.min(scrollManager.currentSection, 2);
       sectionViewing.current = THREE.MathUtils.lerp(
         sectionViewing.current,
         targetViewing,
@@ -788,6 +789,7 @@ const CanvasText = ({
       );
 
       if (animationType === 'main-title') {
+        const scrollValue = scrollManager.scrollValue;
         let progress = scrollValue;
         if (scrollValue >= 0 && scrollValue <= 1.0) {
           progress = Math.max(0, (scrollValue - 0.3) / 0.7); // 0.3 is PULL_THRESHOLD
@@ -807,14 +809,14 @@ const CanvasText = ({
       } else {
         visibilityScale.current = THREE.MathUtils.lerp(
           visibilityScale.current,
-          viewingState === 'viewing' ? 1.0 : 0.0,
+          targetViewing === 1 ? 1.0 : 0.0,
           delta * 3
         );
       }
 
       meshRef.current.scale.set(baseScaleX, baseScaleY, baseScaleZ);
 
-      const finalOpacity = visibilityScale.current * extraOpacity;
+      const finalOpacity = visibilityScale.current * (opacityRef?.current ?? 1);
 
       if (velocityRef && materialRef.current.uniforms) {
         // ShaderMaterial path
@@ -850,7 +852,7 @@ const CanvasText = ({
         const initialY = targetY - 2;
         meshRef.current.position.y = THREE.MathUtils.lerp(
           meshRef.current.position.y,
-          viewingState === 'viewing' ? targetY : initialY,
+          targetViewing === 1 ? targetY : initialY,
           delta * 3
         );
         meshRef.current.rotation.x = baseRotX;
@@ -916,7 +918,7 @@ const CanvasText = ({
   );
 };
 
-const MainTitleGroup: React.FC<{ scrollValue: number; children: React.ReactNode }> = ({ scrollValue, children }) => {
+const MainTitleGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const groupRef = useRef<THREE.Group>(null);
 
   const offsetVec = new THREE.Vector2(5.0, 1.0);
@@ -926,6 +928,7 @@ const MainTitleGroup: React.FC<{ scrollValue: number; children: React.ReactNode 
       // Map scrollValue 0.3 -> 1.0 into progress 0.0 -> 1.0.
       // This creates a "deadzone" from 0.0 to 0.3 (matching PULL_THRESHOLD), satisfying:
       // "When scrubbing into scene 2 nothing should be affected."
+      const scrollValue = scrollManager.scrollValue;
       let progress = scrollValue;
       if (scrollValue >= 0 && scrollValue <= 1.0) {
         progress = Math.max(0, (scrollValue - 0.3) / 0.7);
@@ -1011,7 +1014,7 @@ const ResponsiveTextGroup: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-const DynamicTypeItem = ({ text, isCurrent, viewingState, scrollValue }: any) => {
+const DynamicTypeItem = ({ text, isCurrent }: any) => {
   const words = text.split(' ');
   let splitIndex = Math.ceil(words.length / 2);
 
@@ -1071,8 +1074,6 @@ const DynamicTypeItem = ({ text, isCurrent, viewingState, scrollValue }: any) =>
       {/* Top Word */}
       <group ref={topRef}>
         <CanvasText
-          viewingState={viewingState}
-          scrollValue={scrollValue}
           animationType="main-title"
           text={topText}
           font='italic bold 120px "Arial", sans-serif'
@@ -1081,15 +1082,13 @@ const DynamicTypeItem = ({ text, isCurrent, viewingState, scrollValue }: any) =>
           height={200}
           position={[0, 0.7, 0]}
           textAlign="right"
-          extraOpacity={progressRef.current}
+          opacityRef={progressRef}
           velocityRef={topVelocityRef}
         />
       </group>
       {/* Bottom Words */}
       <group ref={bottomRef}>
         <CanvasText
-          viewingState={viewingState}
-          scrollValue={scrollValue}
           animationType="main-title"
           text={bottomText}
           font='italic bold 120px "Arial", sans-serif'
@@ -1098,7 +1097,7 @@ const DynamicTypeItem = ({ text, isCurrent, viewingState, scrollValue }: any) =>
           height={200}
           position={[0.3, -0.5, 0]}
           textAlign="right"
-          extraOpacity={progressRef.current}
+          opacityRef={progressRef}
           velocityRef={bottomVelocityRef}
         />
       </group>
@@ -1106,7 +1105,7 @@ const DynamicTypeItem = ({ text, isCurrent, viewingState, scrollValue }: any) =>
   );
 };
 
-const AnimatedDynamicType = ({ activeType, viewingState, scrollValue }: any) => {
+const AnimatedDynamicType = ({ activeType }: any) => {
   const [items, setItems] = useState<{ id: number; text: string }[]>([{ id: Date.now(), text: activeType }]);
 
   useEffect(() => {
@@ -1125,8 +1124,6 @@ const AnimatedDynamicType = ({ activeType, viewingState, scrollValue }: any) => 
             key={item.id} 
             text={item.text} 
             isCurrent={isCurrent} 
-            viewingState={viewingState} 
-            scrollValue={scrollValue} 
           />
         );
       })}
@@ -1134,10 +1131,11 @@ const AnimatedDynamicType = ({ activeType, viewingState, scrollValue }: any) => 
   );
 };
 
-const Section2: React.FC<{ viewingState?: 'ready' | 'viewing' | 'passed'; scrollValue?: number }> = ({ viewingState = 'ready', scrollValue = 0 }) => {
+const Section2 = () => {
   const [activeType, setActiveType] = useState("Check out my works");
 
   useFrame(() => {
+    const scrollValue = scrollManager.scrollValue;
     // Only compute if we are in Section 3 (where internal scroll happens)
     if (scrollValue > 1.5 && scrollValue < 3.5) {
       let currentScroll = scrollManager.internalScrollValue;
@@ -1176,20 +1174,18 @@ const Section2: React.FC<{ viewingState?: 'ready' | 'viewing' | 'passed'; scroll
 
   return (
     <>
-      <Transparents scrollValue={scrollValue} />
+      <Transparents />
 
       {/* Sync background perfectly to scroll physics so it holds during Scene 3 and exits at Scene 4 */}
-      <CurvedMarquee scrollValue={scrollValue} />
+      <CurvedMarquee />
 
       <ResponsiveTextGroup>
         {/* Center 3D Titles */}
-        <MainTitleGroup scrollValue={scrollValue}>
+        <MainTitleGroup>
           {/* 15 Instanced Main Titles (5 Rows with Left, Right, and Center copies) */}
-          <InstancedProjectsBackground scrollValue={scrollValue} />
+          <InstancedProjectsBackground />
           {/* "M" (Cursive) */}
           <CanvasText
-            viewingState={viewingState}
-            scrollValue={scrollValue}
             animationType="main-title"
             text="M"
             font='normal 450px "The Historia", cursive'
@@ -1201,8 +1197,6 @@ const Section2: React.FC<{ viewingState?: 'ready' | 'viewing' | 'passed'; scroll
           />
           {/* "y" (Cursive) */}
           <CanvasText
-            viewingState={viewingState}
-            scrollValue={scrollValue}
             animationType="main-title"
             text="y"
             font='normal 350px "The Historia", cursive'
@@ -1216,8 +1210,6 @@ const Section2: React.FC<{ viewingState?: 'ready' | 'viewing' | 'passed'; scroll
           {/* Dynamic Project Type (Bottom Right) */}
           <AnimatedDynamicType
             activeType={activeType}
-            viewingState={viewingState}
-            scrollValue={scrollValue}
           />
         </MainTitleGroup>
       </ResponsiveTextGroup>

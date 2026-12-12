@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import { useFBO, Torus, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
-import { mergeVertices } from 'three-stdlib';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scrollManager } from '../../../utils/ScrollManager';
 import { MAX_SCROLL } from '../../../data/projects';
 import '../Section2/Transparents/Transparent/GlassMaterial'; // Ensure shader is loaded
@@ -41,7 +41,7 @@ const roundedCylinderGeometry = (() => {
   return geometry;
 })();
 
-import { RoundedBoxGeometry } from 'three-stdlib';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const boxGeometry = (() => {
   // Use higher smoothness (16) for a much higher quality rounded edge
@@ -177,7 +177,7 @@ const SingleGlassObject = forwardRef<GlassObjectRef, GlassObjectProps>(
   }
 );
 
-export const GlassObjects: React.FC<{ scrollValue: number }> = ({ scrollValue }) => {
+export const GlassObjects = () => {
   const groupRef = useRef<THREE.Group>(null);
   const objectsRef = useRef<(GlassObjectRef | null)[]>([]);
   const lastInternalScrollValue = useRef(0);
@@ -261,6 +261,7 @@ export const GlassObjects: React.FC<{ scrollValue: number }> = ({ scrollValue })
     velocityRef.current = THREE.MathUtils.lerp(velocityRef.current, velocity, 0.3);
     lastInternalScrollValue.current = currentInternalScroll;
 
+    const scrollValue = scrollManager.scrollValue;
     // Entrance animation matching Section 3
     let globalOpacity = 1.0;
     let globalYOffset = 0;
@@ -297,6 +298,7 @@ export const GlassObjects: React.FC<{ scrollValue: number }> = ({ scrollValue })
       groupRef.current.position.x = globalXOffset;
       
       groupRef.current.visible = globalOpacity > 0.001;
+      if (!groupRef.current.visible) return;
 
       const time = state.clock.getElapsedTime();
       

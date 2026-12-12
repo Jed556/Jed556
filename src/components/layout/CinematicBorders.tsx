@@ -8,7 +8,8 @@ interface CinematicBordersProps {
 }
 
 const SectionIndicator = () => {
-  const { scrollValue, internalScrollValue } = useScrollState();
+  const scrollValue = useScrollState(state => state.scrollValue);
+  const internalScrollValue = useScrollState(state => state.internalScrollValue);
 
   return (
     <div style={{ display: 'flex', gap: '1rem', width: '100%', justifyContent: 'space-around', alignItems: 'center', height: '100%' }}>
@@ -94,7 +95,7 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
           top: 0;
           left: 0;
           width: 100%;
-          height: ${isLoading ? '50vh' : 'clamp(50px, 4vw + 20px, 70px)'};
+          height: ${isLoading ? '50vh' : 'var(--cinematic-top)'};
           background-color: #0A0A0B;
           z-index: 999;
           transition: height 0.8s cubic-bezier(0.76, 0, 0.24, 1) ${isLoading ? '0s' : '0.2s'};
@@ -104,7 +105,7 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
           bottom: 0;
           left: 0;
           width: 100%;
-          height: ${isLoading ? '50vh' : 'clamp(50px, 2vw + 35px, 60px)'};
+          height: ${isLoading ? '50vh' : 'var(--cinematic-bottom)'};
           background-color: #0A0A0B;
           z-index: 999;
           transition: height 0.8s cubic-bezier(0.76, 0, 0.24, 1) ${isLoading ? '0s' : '0.2s'};
@@ -114,7 +115,7 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
           top: 0;
           left: 0;
           width: 100%;
-          height: clamp(50px, 4vw + 20px, 70px);
+          height: var(--cinematic-top);
           z-index: 1000;
           display: flex;
           align-items: center;
@@ -126,7 +127,7 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
           bottom: 0;
           left: 0;
           width: 100%;
-          height: clamp(50px, 2vw + 35px, 60px);
+          height: var(--cinematic-bottom);
           z-index: 1000;
           display: flex;
           align-items: center;

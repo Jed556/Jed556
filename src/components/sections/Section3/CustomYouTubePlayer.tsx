@@ -1,202 +1,166 @@
-import React, { useState, useEffect, useRef } from 'react';
-import YouTube from 'react-youtube';
-import type { YouTubeEvent, YouTubePlayer } from 'react-youtube';
-import { Play, Pause, Volume2, VolumeX, Loader2, Maximize, Minimize } from 'lucide-react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
+import { YouTubeVideo } from '@videojs/react/media/youtube-video';
+import type { YouTubeAdapter } from '@videojs/youtube-video';
+import { ArrowLeft, LoaderCircle, Maximize, Pause, Play, Settings, Volume2, VolumeX } from 'lucide-react';
 import './CustomYouTubePlayer.css';
 
 interface CustomYouTubePlayerProps {
   videoId: string;
+  title: string;
+  poster: string;
 }
 
-export const CustomYouTubePlayer: React.FC<CustomYouTubePlayerProps> = ({ videoId }) => {
-  const [player, setPlayer] = useState<YouTubePlayer | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [progress, setProgress] = useState(0);
-  const [duration, setDuration] = useState(1);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+interface PlaybackSession {
+  native: boolean;
+  start: number;
+  autoplay: boolean;
+  muted: boolean;
+}
 
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
+function formatTime(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
 
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (player && isPlaying) {
-      interval = setInterval(() => {
-        setProgress(player.getCurrentTime() || 0);
-        setDuration(player.getDuration() || 1);
-      }, 500);
-    }
-    return () => clearInterval(interval);
-  }, [player, isPlaying]);
+export function CustomYouTubePlayer({ videoId, title, poster }: CustomYouTubePlayerProps) {
+  const media = useRef<YouTubeAdapter>(null);
+  const [session, setSession] = useState<PlaybackSession | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-  const killCaptions = (target: YouTubePlayer) => {
-    try {
-      target.unloadModule('captions');
-      target.unloadModule('cc');
-    } catch (e) {
-      // Silently ignore - undocumented API
-    }
-  };
+  // YouTube reads controls only when the iframe loads. Resume in the new
+  // frame and keep it mounted after fullscreen so its quality choice survives.
+  function switchControls(native: boolean) {
+    const player = media.current;
+    if (!player) return;
+    setSession({
+      native,
+      start: Math.floor(player.readyState ? player.currentTime : time),
+      autoplay: playing,
+      muted,
+    });
+    setWaiting(playing);
+  }
 
-  const onReady = (event: YouTubeEvent) => {
-    setPlayer(event.target);
-    setDuration(event.target.getDuration() || 1);
-    event.target.setPlaybackQuality('hd1080');
-    killCaptions(event.target);
-    // Retry after a delay since captions can load asynchronously
-    setTimeout(() => killCaptions(event.target), 1000);
-    setTimeout(() => killCaptions(event.target), 3000);
-    event.target.playVideo();
-  };
+  function fullscreen() {
+    // Request fullscreen on the new, interactive iframe within the click gesture.
+    flushSync(() => switchControls(true));
+    void media.current?.requestFullscreen().catch(() => {
+      // The native player stays usable inline if the browser denies fullscreen.
+    });
+  }
 
-  const onStateChange = (event: YouTubeEvent) => {
-    // 1 = playing, 2 = paused, 3 = buffering, -1 = unstarted
-    if (event.data === 1) {
-      event.target.setPlaybackQuality('hd1080');
-      killCaptions(event.target);
-    }
-    setIsPlaying(event.data === 1);
-    setIsLoading(event.data === 3 || event.data === -1);
-  };
-
-  const togglePlay = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (player) {
-      if (isPlaying) {
-        player.pauseVideo();
-      } else {
-        setIsLoading(true);
-        player.playVideo();
-      }
-    }
-  };
-
-  const toggleMute = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (player) {
-      if (isMuted) {
-        player.unMute();
-        setIsMuted(false);
-      } else {
-        player.mute();
-        setIsMuted(true);
-      }
-    }
-  };
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseFloat(e.target.value);
-    if (player) {
-      player.seekTo(val, true);
-      setProgress(val);
-    }
-  };
-
-  const toggleFullscreen = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen().catch(err => {
-        console.error(`Error attempting to enable fullscreen: ${err.message}`);
-      });
+  function togglePlay() {
+    const player = media.current;
+    if (!player) return;
+    if (playing) {
+      player.pause();
+      setPlaying(false);
+      setWaiting(false);
     } else {
-      document.exitFullscreen().catch(err => {
-        console.error(`Error attempting to exit fullscreen: ${err.message}`);
-      });
+      void player.play();
     }
-  };
-
-  const formatTime = (time: number) => {
-    if (isNaN(time) || !isFinite(time)) return "0:00";
-    const mins = Math.floor(time / 60);
-    const secs = Math.floor(time % 60).toString().padStart(2, '0');
-    return `${mins}:${secs}`;
-  };
-
-  const opts = {
-    height: '100%',
-    width: '100%',
-    playerVars: {
-      autoplay: 1,
-      controls: 0,
-      rel: 0,
-      modestbranding: 1,
-      vq: 'hd1080',
-      disablekb: 1,
-      fs: 0,
-      cc_load_policy: 0,
-      iv_load_policy: 3,
-    },
-  };
+  }
 
   return (
-    <div 
-      ref={containerRef}
-      className="custom-yt-container" 
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <div className="custom-yt-iframe-wrapper">
-        <YouTube 
-          videoId={videoId} 
-          opts={opts} 
-          onReady={onReady} 
-          onStateChange={onStateChange}
-          className="custom-yt-iframe"
-          iframeClassName="custom-yt-iframe-element"
-        />
+    <div className="project-player">
+      <div className="project-player-screen">
+        {!session ? (
+          <button
+            className="project-player-poster"
+            aria-label={`Play ${title}`}
+            onClick={() => {
+              setSession({ native: false, start: 0, autoplay: true, muted });
+              setWaiting(true);
+            }}
+          >
+            <img src={poster} alt="" />
+            <span><Play size={28} fill="currentColor" /></span>
+          </button>
+        ) : error ? (
+          <div className="project-player-error" role="alert">
+            <p>This video couldn’t load.</p>
+            <a href={watchUrl} target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+          </div>
+        ) : (
+          <YouTubeVideo
+            key={session.native ? 'native' : 'custom'}
+            mediaRef={media}
+            src={`${watchUrl}&t=${session.start}`}
+            autoplay={session.autoplay}
+            defaultMuted={session.muted}
+            playsInline
+            controls={session.native}
+            onLoadedMetadata={() => setWaiting(false)}
+            onDurationChange={({ currentTarget }) => setDuration(currentTarget.duration || 0)}
+            onTimeUpdate={({ currentTarget }) => setTime(Math.floor(currentTarget.currentTime * 10) / 10)}
+            onVolumeChange={({ currentTarget }) => setMuted(currentTarget.muted)}
+            onPlay={() => setPlaying(true)}
+            onWaiting={() => setWaiting(true)}
+            onPlaying={() => { setPlaying(true); setWaiting(false); }}
+            onPause={() => { setPlaying(false); setWaiting(false); }}
+            onEnded={() => { setSession(null); setTime(0); setDuration(0); }}
+            onError={() => setError(true)}
+          />
+        )}
       </div>
 
-      <div className={`custom-yt-overlay ${isFullscreen ? 'fullscreen' : ''}`} onClick={togglePlay}>
-        <div className={`custom-yt-center-icon ${(!isHovered || (isPlaying && !isLoading)) ? 'hidden' : ''}`}>
-          {isLoading ? (
-            <Loader2 size={48} color="white" style={{ animation: 'spin 1s linear infinite' }} />
+      {session && !error && (
+        <div className="project-player-bar" role="group" aria-label="Playback controls">
+          {session.native ? (
+            <>
+              <button onClick={() => switchControls(false)}><ArrowLeft size={16} /> Custom controls</button>
+              <span className="project-player-hint">Settings → Quality</span>
+            </>
           ) : (
-            <Play size={48} fill="white" color="white" style={{ marginLeft: '6px' }} />
+            <>
+              <button onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'}>
+                {waiting ? <LoaderCircle className="project-player-spinner" /> :
+                  playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+              </button>
+              <span>{formatTime(time)}</span>
+              <input
+                type="range"
+                aria-label="Seek"
+                aria-valuetext={formatTime(time)}
+                min={0}
+                max={duration}
+                step={0.1}
+                disabled={!duration}
+                value={time}
+                style={{ '--played': `${duration ? time / duration * 100 : 0}%` } as CSSProperties}
+                onChange={event => {
+                  const value = event.currentTarget.valueAsNumber;
+                  if (media.current) media.current.currentTime = value;
+                  setTime(value);
+                }}
+              />
+              <span>{formatTime(duration)}</span>
+              <button
+                aria-label={muted ? 'Unmute' : 'Mute'}
+                onClick={() => { if (media.current) media.current.muted = !muted; }}
+              >
+                {muted ? <VolumeX /> : <Volume2 />}
+              </button>
+              <button
+                aria-label="Show YouTube controls for video quality"
+                title="YouTube settings and quality"
+                onClick={() => switchControls(true)}
+              >
+                <Settings /><span className="project-player-quality">Quality</span>
+              </button>
+              {document.fullscreenEnabled && (
+                <button aria-label="Fullscreen" onClick={fullscreen}><Maximize /></button>
+              )}
+            </>
           )}
         </div>
-      </div>
-
-      <div className={`custom-yt-controls-bar ${isHovered || !isPlaying ? 'visible' : ''}`} onClick={(e) => e.stopPropagation()}>
-        <div className="custom-yt-controls-bg" />
-        <div className="custom-yt-controls-content">
-          <button className="custom-yt-btn" onClick={togglePlay}>
-            {isPlaying ? <Pause size={20} fill="white" color="white" /> : <Play size={20} fill="white" color="white" />}
-          </button>
-          
-          <span className="custom-yt-time">{formatTime(progress)}</span>
-          
-          <input 
-            type="range" 
-            min={0} 
-            max={duration || 1} 
-            step={0.1}
-            value={progress} 
-            onChange={handleSeek}
-            onClick={(e) => e.stopPropagation()}
-            className="custom-yt-seekbar"
-            style={{ '--progress': `${(progress / (duration || 1)) * 100}%` } as React.CSSProperties}
-          />
-          
-          <span className="custom-yt-time">{formatTime(duration)}</span>
-
-          <button className="custom-yt-btn" onClick={toggleMute}>
-            {isMuted ? <VolumeX size={20} color="white" /> : <Volume2 size={20} color="white" />}
-          </button>
-
-          <button className="custom-yt-btn" onClick={toggleFullscreen}>
-            {isFullscreen ? <Minimize size={20} color="white" /> : <Maximize size={20} color="white" />}
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
-};
+}

@@ -76,7 +76,6 @@ const LetterRoulette: React.FC<{ isUp: boolean }> = ({ isUp }) => {
 };
 
 const ScrollIndicator: React.FC<ScrollIndicatorProps> = ({ animationReady = false }) => {
-  const { currentSection, scrollValue } = useScrollState();
   const [isVisible, setIsVisible] = useState(false);
   const [cycle, setCycle] = useState(0);
   const timerRef = useRef<number | null>(null);
@@ -85,8 +84,9 @@ const ScrollIndicator: React.FC<ScrollIndicatorProps> = ({ animationReady = fals
   const [isModalOpen, setIsModalOpen] = useState(projectModalState.isOpen);
 
   // Consider it the last section if integer section is 4 or scroll value has transitioned past 3.5
-  const isLastSection =
-    currentSection >= scrollManager.totalSections - 1 || scrollValue >= 3.5;
+  const isLastSection = useScrollState(state =>
+    state.currentSection >= state.totalSections - 1 || state.scrollValue >= 3.5
+  );
 
   // 1. Initial page load reveal (after cinematic borders open)
   useEffect(() => {

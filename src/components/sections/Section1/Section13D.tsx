@@ -4,15 +4,15 @@ import { Float, Center, useFBO, Text3D } from '@react-three/drei';
 import * as THREE from 'three';
 import { useQuality } from '../../../hooks/useQuality';
 import { globalRenderState } from '../../../utils/RenderState';
+import { scrollManager } from '../../../utils/ScrollManager';
 
-interface Section13DProps {
-  opacity: number;
-  scrollValue?: number;
+function introOpacity() {
+  return THREE.MathUtils.clamp(1 - (scrollManager.scrollValue - 0.2) * 2, 0, 1);
 }
 
 const MAX_TRAIL = 40;
 
-const ForcefieldLens: React.FC<{ opacity: number }> = ({ opacity }) => {
+const ForcefieldLens = () => {
   const fbo = useFBO();
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -37,12 +37,18 @@ const ForcefieldLens: React.FC<{ opacity: number }> = ({ opacity }) => {
     };
   }, []);
 
+  // Publish ownership before the refraction pass decides who draws to the screen.
+  useFrame(() => {
+    globalRenderState.isSection1Active = !!meshRef.current && introOpacity() > 0.01;
+  });
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
-    const isSectionActive = opacity > 0.01;
-    globalRenderState.isSection1Active = isSectionActive;
+    const opacity = introOpacity();
 
-    if (!isSectionActive || !meshRef.current) {
+    if (!meshRef.current) return;
+    meshRef.current.visible = false;
+    if (!globalRenderState.isSection1Active) {
       // Do NOT call state.gl.render here! RefractionManager handles screen rendering when Section 1 is inactive.
       return;
     }
@@ -162,14 +168,12 @@ const ForcefieldLens: React.FC<{ opacity: number }> = ({ opacity }) => {
       boundsVec.current.set(-1.0, -1.0, -1.0, -1.0);
     }
     
-    // 1. Render clean scene into FBO
-    meshRef.current.visible = false;
+    // Keep the intro's color pipeline consistent even when the cursor trail is idle.
     state.gl.setRenderTarget(fbo);
     state.gl.render(state.scene, state.camera);
     state.gl.setRenderTarget(null);
     meshRef.current.visible = true;
 
-    // 2. Pass uniforms and render to screen
     if (materialRef.current) {
       materialRef.current.uniforms.tDiffuse.value = fbo.texture;
       materialRef.current.uniforms.opacity.value = opacity;
@@ -179,20 +183,20 @@ const ForcefieldLens: React.FC<{ opacity: number }> = ({ opacity }) => {
       materialRef.current.uniforms.trailData.value = uPoints;
     }
 
-    state.gl.render(state.scene, state.camera);
+    // Only the fade into section 2 needs the scene behind the lens.
+    state.gl.render(opacity === 1 ? meshRef.current : state.scene, state.camera);
+    meshRef.current.visible = false;
   }, 2);
 
-  if (opacity <= 0.01) return null;
-
   return (
-    <mesh ref={meshRef} position={[0, 0, 14]}>
+    <mesh ref={meshRef} position={[0, 0, 14]} visible={false}>
       <planeGeometry args={[100, 100]} />
       <shaderMaterial
         ref={materialRef}
         transparent
         uniforms={{
           tDiffuse: { value: null },
-          opacity: { value: opacity },
+          opacity: { value: 0 },
           resolution: { value: new THREE.Vector2(1, 1) },
           uBounds: { value: new THREE.Vector4(-1, -1, -1, -1) },
           uActiveCount: { value: 0 },
@@ -402,13 +406,19 @@ const InteractiveCircles = () => {
   );
 };
 
-const Section13D: React.FC<Section13DProps> = ({ opacity, scrollValue = 0 }) => {
+const Section13D = () => {
+  const textMaterial = useRef<THREE.MeshPhysicalMaterial>(null);
   const { textCurveSegments, textBevelSegments } = useQuality();
   const groupRef = useRef<THREE.Group>(null);
   const targetTextScale = useRef(1);
 
   useFrame((state) => {
     if (groupRef.current) {
+      const opacity = introOpacity();
+      groupRef.current.visible = opacity > 0;
+      if (!groupRef.current.visible) return;
+      if (textMaterial.current) textMaterial.current.opacity = opacity;
+      const scrollValue = scrollManager.scrollValue;
       // Responsive scale for the text (compresses down to 0.4 on small screens)
       const desiredScale = THREE.MathUtils.clamp(state.viewport.width / 18, 0.4, 1.0);
       targetTextScale.current = THREE.MathUtils.lerp(targetTextScale.current, desiredScale, 0.05);
@@ -431,8 +441,8 @@ const Section13D: React.FC<Section13DProps> = ({ opacity, scrollValue = 0 }) => 
 
   return (
     <>
-      <ForcefieldLens opacity={opacity} />
-      <group ref={groupRef} visible={opacity > 0}>
+      <ForcefieldLens />
+      <group ref={groupRef}>
         <InteractiveCircles />
         
         <ambientLight intensity={1.0} color="#ffffff" />
@@ -464,7 +474,7 @@ const Section13D: React.FC<Section13DProps> = ({ opacity, scrollValue = 0 }) => 
                 clearcoat={1.0}
                 clearcoatRoughness={0.05}
                 transparent
-                opacity={opacity}
+                ref={textMaterial}
                 envMapIntensity={1.0}
               />
             </Text3D>

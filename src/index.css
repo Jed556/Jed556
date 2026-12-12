@@ -51,6 +51,8 @@
 }
 
 :root {
+  --cinematic-top: clamp(50px, 4vw + 20px, 70px);
+  --cinematic-bottom: clamp(50px, 2vw + 35px, 60px);
   --zzz-accent: #FFE600;
   --zzz-accent-rgb: 255, 230, 0;
   --zzz-black: #FFFFFF;

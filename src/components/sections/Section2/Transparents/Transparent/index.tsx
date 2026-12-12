@@ -12,14 +12,13 @@ export interface TransparentProps {
   baseY: number;
   scale: number;
   geometry?: THREE.BufferGeometry;
-  scrollValue?: number;
 }
 
 export interface TransparentRef {
   materialRef: React.MutableRefObject<any>;
 }
 
-const Transparent = forwardRef<TransparentRef, TransparentProps>(({ type, baseX, baseY, scale, geometry, scrollValue = 0 }, ref) => {
+const Transparent = forwardRef<TransparentRef, TransparentProps>(({ type, baseX, baseY, scale, geometry }, ref) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<any>(null);
   const velocity = useRef(new THREE.Vector3());
@@ -52,6 +51,7 @@ const Transparent = forwardRef<TransparentRef, TransparentProps>(({ type, baseX,
     if (meshRef.current) {
       
       // Calculate progress exactly in sync with Section2 scroll physics
+      const scrollValue = scrollManager.scrollValue;
       let progress = scrollValue;
       if (scrollValue >= 0 && scrollValue <= 1.0) {
         progress = Math.max(0, (scrollValue - 0.2) / 0.8);

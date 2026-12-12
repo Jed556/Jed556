@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Open /tests/youtube-player.html on the Vite dev server. No playback is required. -->
+<meta charset="utf-8">
+<title>YouTube player layout test</title>
+<style>
+  #fixture { container-type: size; height: 540px; }
+  #fixture * { box-sizing: border-box; animation: none; }
+</style>
+<div id="fixture"></div>
+<output id="result">Running…</output>
+<script type="module">
+  import { createElement } from 'react';
+  import { flushSync } from 'react-dom';
+  import { createRoot } from 'react-dom/client';
+  import { CustomYouTubePlayer } from '../src/components/sections/Section3/CustomYouTubePlayer.tsx';
+
+  const fixture = document.querySelector('#fixture');
+  const result = document.querySelector('#result');
+  const root = createRoot(fixture);
+  const frame = () => fixture.querySelector('iframe');
+  const click = selector => flushSync(() => fixture.querySelector(selector).click());
+
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  try {
+    flushSync(() => root.render(createElement(CustomYouTubePlayer, {
+      videoId: 'KWNETSwM9eQ', title: 'SCST AVP', poster: '/Jed.svg',
+    })));
+    check(!frame(), 'The poster should not initialize a YouTube embed');
+    click('[aria-label="Play SCST AVP"]');
+
+    for (const width of [320, 820]) {
+      fixture.style.width = width + 'px';
+      const bar = fixture.querySelector('[role="group"]');
+      check(bar.getBoundingClientRect().top >= frame().getBoundingClientRect().bottom - 0.5,
+        'Playback controls overlap the video at ' + width + 'px');
+      check(bar.scrollWidth <= bar.clientWidth, 'Playback controls overflow at ' + width + 'px');
+      check(getComputedStyle(frame()).pointerEvents !== 'none', 'The embed must accept clicks');
+    }
+
+    click('[aria-label="Show YouTube controls for video quality"]');
+    check(new URL(frame().src).searchParams.get('controls') !== '0', 'YouTube settings are disabled');
+    check(!fixture.querySelector('input[type="range"]'), 'Two control bars are active');
+    click('.project-player-bar button');
+    check(new URL(frame().src).searchParams.get('controls') === '0', 'Custom controls did not return');
+    result.textContent = 'Passed';
+  } catch (error) {
+    result.textContent = error.message;
+    throw error;
+  } finally {
+    root.unmount();
+  }
+</script>

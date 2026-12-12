@@ -18,19 +18,12 @@ const getActiveYear = (exp?: Experience) => {
 };
 
 const Section4DOM: React.FC = () => {
-  const { scrollValue, internalScrollValue } = useScrollState();
-  const [isVisible, setIsVisible] = useState(false);
+  const scrollValue = useScrollState(state => Math.max(2.5, Math.min(3.8, state.scrollValue)));
+  const internalScrollValue = useScrollState(state => state.currentSection === 3 ? state.internalScrollValue : 0);
+  const isVisible = useScrollState(state => state.scrollValue >= 2.5 && state.scrollValue < 3.8);
   const [activeYear, setActiveYear] = useState('');
 
   useEffect(() => {
-    // Section 4 starts fading in around 2.0 and is fully visible at 3.0.
-    // It transitions out around 3.8 to 4.0.
-    if (scrollValue >= 2.5 && scrollValue < 3.8) {
-      setIsVisible(true);
-    } else {
-      setIsVisible(false);
-    }
-
     // Determine the currently active experience node
     // Use the actual internalScrollValue from state
     const internalScroll = internalScrollValue;

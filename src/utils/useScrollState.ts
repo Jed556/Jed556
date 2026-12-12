@@ -1,30 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { scrollManager } from './ScrollManager';
 
-export const useScrollState = () => {
-  const [scrollState, setScrollState] = useState({ 
-    currentSection: scrollManager.currentSection, 
-    scrollValue: scrollManager.scrollValue, 
-    internalScrollValue: scrollManager.internalScrollValue, 
-    scrollVelocity: scrollManager.scrollVelocity 
-  });
+function subscribe(notify: () => void) {
+  scrollManager.addEventListener('scrollUpdate', notify);
+  return () => scrollManager.removeEventListener('scrollUpdate', notify);
+}
 
-  useEffect(() => {
-    const handleScrollUpdate = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      setScrollState({
-        currentSection: customEvent.detail.currentSection,
-        scrollValue: customEvent.detail.scrollValue,
-        internalScrollValue: customEvent.detail.internalScrollValue || 0,
-        scrollVelocity: customEvent.detail.scrollVelocity || 0,
-      });
-    };
-
-    scrollManager.addEventListener('scrollUpdate', handleScrollUpdate);
-    return () => {
-      scrollManager.removeEventListener('scrollUpdate', handleScrollUpdate);
-    };
-  }, []);
-
-  return scrollState;
-};
+export function useScrollState<T extends number | boolean>(select: (state: typeof scrollManager) => T) {
+  return useSyncExternalStore(subscribe, () => select(scrollManager));
+}

@@ -76,7 +76,7 @@ const LiveTime: React.FC<{ startAnimation: boolean }> = ({ startAnimation }) => 
 };
 
 const Section1DOM: React.FC<Section1DOMProps> = ({ startAnimation = true }) => {
-  const { currentSection, scrollValue } = useScrollState();
+  const scrollValue = useScrollState(state => Math.min(0.7, state.scrollValue));
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   useEffect(() => {
@@ -93,7 +93,7 @@ const Section1DOM: React.FC<Section1DOMProps> = ({ startAnimation = true }) => {
 
   // Delay opacity fade to match the 3D text
   const opacity = Math.max(0, Math.min(1, 1 - (scrollValue - 0.2) * 2.0));
-  const isVisible = opacity > 0;
+  const isVisible = scrollValue < 0.7;
 
   if (!isVisible) return null;
 

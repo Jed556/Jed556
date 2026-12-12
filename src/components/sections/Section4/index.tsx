@@ -8,19 +8,19 @@ import { experiences, EXPERIENCE_SPACING } from '../../../data/experience';
 
 import { ExperienceNodes } from './ExperienceNodes';
 
-const SkyGradient = ({ opacity }: { opacity: number }) => {
+const SkyGradient = ({ opacityRef }: { opacityRef: React.RefObject<number> }) => {
 // ... existing SkyGradient code
   const materialRef = useRef<THREE.ShaderMaterial>(null);
 
   const uniforms = useMemo(() => ({
     uColorBottom: { value: new THREE.Color('#333333') }, // Lighter at the horizon
     uColorTop: { value: new THREE.Color('#000000') },    // Black at the top
-    uOpacity: { value: opacity }
+    uOpacity: { value: 0 }
   }), []);
 
   useFrame(() => {
     if (materialRef.current) {
-      materialRef.current.uniforms.uOpacity.value = opacity;
+      materialRef.current.uniforms.uOpacity.value = opacityRef.current;
     }
   });
 
@@ -62,7 +62,7 @@ export const section4State = {
   droneOffsetY: 0
 };
 
-export const Section4: React.FC<{ scrollValue: number }> = ({ scrollValue }) => {
+export const Section4 = () => {
   const groupRef = useRef<THREE.Group>(null);
   const activeNodePosRef = useRef(new THREE.Vector3(0, 0, 0));
   const activeNodeRotRef = useRef(0.0);
@@ -86,6 +86,7 @@ export const Section4: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
   useFrame(() => {
     if (!groupRef.current) return;
 
+    const scrollValue = scrollManager.scrollValue;
     let opacity = 0;
     
     // Fade in during transition (2.0 to 3.0)
@@ -195,7 +196,7 @@ export const Section4: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
       <group ref={groupRef}>
         {/* We offset the contents back by -15 so they render at their correct true depth */}
         <group position={[0, 0, -15]}>
-        <SkyGradient opacity={currentOpacity.current} />
+        <SkyGradient opacityRef={currentOpacity} />
         <Terrain opacityRef={currentOpacity} swoopRef={swoopProgress} />
         <ExperienceNodes opacityRef={currentOpacity} activeNodePosRef={activeNodePosRef} activeNodeRotRef={activeNodeRotRef} />
         </group>

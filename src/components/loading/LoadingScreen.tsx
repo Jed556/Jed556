@@ -1,7 +1,23 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { motion } from 'framer-motion';
 import { useCursor } from '../../context/CursorContext';
 import { useProgress } from '@react-three/drei';
+
+// Many gallery textures can finish in the same frame. Publish one progress snapshot per paint.
+function subscribeToProgress(notify: () => void) {
+  let frame: number | undefined;
+  const unsubscribe = useProgress.subscribe(() => {
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      notify();
+    });
+  });
+  return () => {
+    unsubscribe();
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  };
+}
 
 interface LoadingScreenProps {
   onComplete: () => void;
@@ -11,7 +27,7 @@ export default function LoadingScreen({ onComplete }: LoadingScreenProps) {
   const { setVariant } = useCursor();
   const [isLoaded, setIsLoaded] = useState(false);
   const [minTimePassed, setMinTimePassed] = useState(false);
-  const { active, progress, total } = useProgress();
+  const { active, progress, total } = useSyncExternalStore(subscribeToProgress, useProgress.getState);
 
   useEffect(() => {
     setVariant('loading');

@@ -1,7 +1,8 @@
 import React, { useRef, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { mergeVertices } from 'three-stdlib';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { scrollManager } from '../../../../utils/ScrollManager';
 import Transparent from './Transparent';
 import type { TransparentRef } from './Transparent';
 import { globalGlassObjects, globalRefraction } from '../../../../utils/GlobalRefraction';
@@ -13,7 +14,7 @@ declare module '@react-three/fiber' {
   }
 }
 
-const Transparents: React.FC<{ scrollValue: number }> = ({ scrollValue = 0 }) => {
+const Transparents = () => {
   const groupRef = useRef<THREE.Group>(null);
   const cubeRef = useRef<TransparentRef>(null);
   const cylinderRef = useRef<TransparentRef>(null);
@@ -68,8 +69,10 @@ const Transparents: React.FC<{ scrollValue: number }> = ({ scrollValue = 0 }) =>
   useFrame((state) => {
     // FBO Render Pass is now handled globally
     if (groupRef.current) {
-      const isOffscreen = scrollValue > 2.2;
+      const scrollValue = scrollManager.scrollValue;
+      const isOffscreen = scrollValue <= 0.2 || scrollValue > 2.2;
       groupRef.current.visible = !isOffscreen;
+      if (isOffscreen) return;
 
       // 5. Update custom shader uniforms on children
       const time = state.clock.getElapsedTime();
@@ -109,7 +112,6 @@ const Transparents: React.FC<{ scrollValue: number }> = ({ scrollValue = 0 }) =>
         baseX={boxBaseX} 
         baseY={boxBaseY} 
         scale={boxScale} 
-        scrollValue={scrollValue}
       />
       <Transparent 
         ref={cylinderRef} 
@@ -118,7 +120,6 @@ const Transparents: React.FC<{ scrollValue: number }> = ({ scrollValue = 0 }) =>
         baseX={cylinderBaseX} 
         baseY={cylinderBaseY} 
         scale={cylinderScale} 
-        scrollValue={scrollValue}
       />
     </group>
   );

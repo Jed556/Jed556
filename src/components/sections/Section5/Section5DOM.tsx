@@ -1,21 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { useScrollState } from '../../../utils/useScrollState';
 import * as Icons from 'lucide-react';
 import contactData from '../../../data/contact.json';
 
 const Section5DOM: React.FC = () => {
-  const { scrollValue } = useScrollState();
-  const [isVisible, setIsVisible] = useState(false);
-
-  // Show text when scroll passes Section 4.5
-  useEffect(() => {
-    if (scrollValue > 3.8) {
-      setIsVisible(true);
-    } else {
-      setIsVisible(false);
-    }
-  }, [scrollValue]);
+  const isVisible = useScrollState(state => state.scrollValue > 3.8);
 
   // Smooth responsive sizing (mimics the 3D space lerping)
   const windowWidth = useMotionValue(window.innerWidth);

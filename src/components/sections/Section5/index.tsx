@@ -1,7 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useScrollState } from '../../../utils/useScrollState';
 import { scrollManager } from '../../../utils/ScrollManager';
 import { experiences, EXPERIENCE_SPACING } from '../../../data/experience';
 

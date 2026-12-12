@@ -2,14 +2,11 @@ import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { scrollManager } from '../../../utils/ScrollManager';
-import { Text, Html } from '@react-three/drei';
+import { Text } from '@react-three/drei';
 import { flatProjects, MAX_SCROLL } from '../../../data/projects';
 import { DEBUG_GUIDES } from '../../../utils/debug';
 import { GlassObjects } from './GlassObjects';
-import { ProjectModal } from './ProjectModal';
-import { AnimatePresence } from 'framer-motion';
 import { formatDate } from '../../../utils/dateFormatter';
-import { projectModalState } from '../../../utils/projectModalState';
 
 // --- Global Preload ---
 // Preloading at the module level ensures THREE.DefaultLoadingManager
@@ -177,7 +174,12 @@ const makeSqueezeShader = (
   };
 };
 
-export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => {
+interface Section3Props {
+  projectOpen: boolean;
+  onOpenProject: (index: number) => void;
+}
+
+export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }) => {
   const containerRef = useRef<THREE.Group>(null);
   const { viewport: defaultViewport, size, camera, gl } = useThree();
   const viewport = defaultViewport.getCurrentViewport(camera, new THREE.Vector3(0, 0, 5));
@@ -420,43 +422,17 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
   // Slideshow state
   const slideshowProgress = useRef<number[]>(new Array(flatProjects.length).fill(0));
   const activeSlideIndices = useRef<number[]>(new Array(flatProjects.length).fill(0));
+  const galleryTime = useRef(0);
   const lastSlideTimes = useRef<number[]>(new Array(flatProjects.length).fill(0));
-
-  // Modal interaction
-  const [activeProjectIndex, setActiveProjectIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    projectModalState.setOpen(activeProjectIndex !== null);
-    return () => {
-      projectModalState.setOpen(false);
-    };
-  }, [activeProjectIndex]);
-
-  useEffect(() => {
-    const handleCloseOnNavigate = () => {
-      if (
-        activeProjectIndex !== null && 
-        (scrollManager.currentSection !== 2 || Math.abs(scrollManager.scrollValue - 2.0) > 0.35)
-      ) {
-        setActiveProjectIndex(null);
-      }
-    };
-    scrollManager.addEventListener('scrollUpdate', handleCloseOnNavigate);
-    window.addEventListener('wheel', handleCloseOnNavigate);
-    return () => {
-      scrollManager.removeEventListener('scrollUpdate', handleCloseOnNavigate);
-      window.removeEventListener('wheel', handleCloseOnNavigate);
-    };
-  }, [activeProjectIndex]);
 
   // Clear pointer cursor whenever modal is active or component unmounts
   useEffect(() => {
-    if (activeProjectIndex !== null) {
+    if (projectOpen) {
       isHoveringCardRef.current = false;
       gl.domElement.removeAttribute('data-cursor');
       window.dispatchEvent(new CustomEvent('cursor-target-change', { detail: 'default' }));
     }
-  }, [activeProjectIndex, gl]);
+  }, [projectOpen, gl]);
 
   useEffect(() => {
     return () => {
@@ -468,7 +444,7 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
-    const time = state.clock.getElapsedTime();
+    galleryTime.current += dt;
     
     if (!containerRef.current) return;
     
@@ -483,6 +459,7 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
     const lerpRate = targetSqueeze > globalSqueezeUniform.value ? 0.2 : 0.06;
     globalSqueezeUniform.value = THREE.MathUtils.lerp(globalSqueezeUniform.value, targetSqueeze, lerpRate);
 
+    const scrollValue = scrollManager.scrollValue;
     const progress = scrollValue;
     let globalOpacity = 1.0;
     let globalYOffset = 0;
@@ -520,11 +497,6 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
       globalOpacity = 1.0 - fadePhase;
     }
 
-    // Hide background objects entirely when modal is fully active
-    if (activeProjectIndex !== null) {
-      globalOpacity = THREE.MathUtils.lerp(globalOpacity, 0.0, 0.1);
-    }
-
     let effectiveInternalScroll = currentInternalScroll;
     
     // Ensure effectiveInternalScroll respects boundaries loosely to avoid breaking physics
@@ -560,6 +532,7 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
       }
 
       group.visible = cardOpacity > 0.001;
+      if (!group.visible) return;
 
       // Handle Slideshow Logic per material
       const mat = frameMatsRef.current[index];
@@ -575,10 +548,9 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
          if (shader && numSlides > 0) {
             let slideIdx = activeSlideIndices.current[index];
             
-            // Auto slideshow timer if not clicked
-            if (activeProjectIndex === null && numSlides > 1) {
-               if (time - lastSlideTimes.current[index] > 4.0) {
-                  lastSlideTimes.current[index] = time;
+            if (numSlides > 1) {
+               if (galleryTime.current - lastSlideTimes.current[index] > 4.0) {
+                  lastSlideTimes.current[index] = galleryTime.current;
                   activeSlideIndices.current[index] = (slideIdx + 1) % numSlides;
                   slideshowProgress.current[index] = 1.0; // trigger transition
                }
@@ -643,7 +615,7 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
       scrollValue > 1.2 &&
       scrollValue < 2.8 &&
       Math.abs(scrollValue - 2.0) <= 0.35 &&
-      activeProjectIndex === null &&
+      !projectOpen &&
       containerRef.current?.visible;
 
     let isIntersectingAnyCard = false;
@@ -702,7 +674,7 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
             </mesh>
           </>
         )}
-        <GlassObjects scrollValue={scrollValue} />
+        <GlassObjects />
         {flatProjects.map((item, i) => (
           <group
             key={i}
@@ -713,8 +685,8 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
               ref={el => cardMeshesRef.current[i] = el}
               onClick={(e) => {
                 e.stopPropagation();
-                if (Math.abs(scrollValue - 2.0) > 0.4 || activeProjectIndex !== null) return;
-                setActiveProjectIndex(i);
+                if (Math.abs(scrollManager.scrollValue - 2.0) > 0.4 || projectOpen) return;
+                onOpenProject(i);
                 isHoveringCardRef.current = false;
                 gl.domElement.removeAttribute('data-cursor');
                 window.dispatchEvent(new CustomEvent('cursor-target-change', { detail: 'default' }));
@@ -729,7 +701,7 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
                 depthWrite={false}
                 toneMapped={false}
                 opacity={0}
-                customProgramCacheKey={() => `frame_rounded_${i}`}
+                customProgramCacheKey={() => 'rounded-project-preview'}
                 onBeforeCompile={(shader) => {
                   makeSqueezeShader(globalSqueezeUniform, cardYUniforms[i], pinchHeightUniform, pinchPowerUniform, 0, 0, true, CARD_WIDTH, cardHeights[i], 0.4)(shader);
                   if (frameMatsRef.current[i]) {
@@ -778,17 +750,6 @@ export const Section3: React.FC<{ scrollValue: number }> = ({ scrollValue }) => 
         ))}
       </group>
       
-      <Html fullscreen style={{ pointerEvents: 'none', zIndex: 100 }}>
-        <AnimatePresence>
-          {activeProjectIndex !== null && (
-            <ProjectModal 
-               key="modal"
-               project={flatProjects[activeProjectIndex]} 
-               onClose={() => setActiveProjectIndex(null)}
-            />
-          )}
-        </AnimatePresence>
-      </Html>
     </>
   );
 };
