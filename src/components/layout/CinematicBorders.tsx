@@ -7,6 +7,8 @@ interface CinematicBordersProps {
   isLoading: boolean;
 }
 
+const sectionNames = ['Home', 'My projects', 'Project gallery', 'Experience', 'Contact'];
+
 const SectionIndicator = () => {
   const scrollValue = useScrollState(state => state.scrollValue);
   const internalScrollValue = useScrollState(state => state.internalScrollValue);
@@ -43,13 +45,16 @@ const SectionIndicator = () => {
         }
 
         return (
-          <div
+          <button
+            type="button"
             key={i}
             onClick={() => scrollManager.setSection(i)}
             data-allow-touch
-            role="button"
             aria-label={`Go to section ${i + 1}`}
+            data-tooltip={sectionNames[i]}
             style={{
+              background: 'transparent',
+              border: 0,
               padding: '15px 5px',
               cursor: 'pointer',
               display: 'flex',
@@ -58,8 +63,9 @@ const SectionIndicator = () => {
               flexShrink: 0,
             }}
           >
-            <div
+            <span
               style={{
+                display: 'block',
                 width: `${bgWidth}rem`,
                 height: `${size}rem`,
                 borderRadius: '1rem',
@@ -67,7 +73,7 @@ const SectionIndicator = () => {
                 position: 'relative',
               }}
             >
-              <div
+              <span
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -78,8 +84,8 @@ const SectionIndicator = () => {
                   borderRadius: '1rem',
                 }}
               />
-            </div>
-          </div>
+            </span>
+          </button>
         );
       })}
     </div>
@@ -151,6 +157,7 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
           <button
             type="button"
             aria-label="Back to section 1"
+            data-tooltip="Back to home"
             onClick={() => scrollManager.setSection(0)}
             data-allow-touch
             style={{ display: 'flex', alignItems: 'center', height: '100%', padding: '0 12px', border: 0, background: 'transparent' }}
@@ -180,6 +187,7 @@ const CinematicBorders: React.FC<CinematicBordersProps> = ({ isLoading }) => {
       {/* Cinematic Footer Content */}
       <footer className="cinematic-content-bottom">
         <motion.div
+          inert={isLoading}
           style={{ width: '20%', maxWidth: '200px', height: '100%' }}
           initial={{ opacity: 0 }}
           animate={{ opacity: isLoading ? 0 : 1 }}

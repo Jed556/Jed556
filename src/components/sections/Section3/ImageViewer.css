@@ -1,0 +1,155 @@
+.modal-media-inner:has(> .modal-image-trigger) {
+  container-type: size;
+}
+
+.modal-image-trigger {
+  /* Keep the rounded frame tight to the picture in either orientation. */
+  width: min(100cqw, 100cqh * var(--ratio, 0));
+  aspect-ratio: var(--ratio);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: clamp(12px, 2vmin, 16px);
+  background: transparent;
+}
+
+.modal-image-trigger img:not([hidden]) {
+  display: block;
+  border-radius: inherit;
+}
+
+.modal-image-trigger:has(+ .image-viewer[open]) {
+  opacity: 0;
+}
+
+.image-viewer {
+  --edge: clamp(12px, 3vmin, 28px);
+  --button-size: 46px;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: clip;
+  touch-action: none;
+}
+
+.image-viewer::backdrop {
+  background: rgb(0 0 0 / 85%);
+}
+
+/* The site's custom cursor sits behind the native dialog's top layer. */
+body:has(.image-viewer[open]) .cursor-wrapper {
+  visibility: hidden;
+}
+
+.image-viewer-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  padding: var(--edge);
+  cursor: zoom-out !important;
+}
+
+.image-viewer-stage img {
+  /* Fit beside the controls for tall images, or between the two rows for wide ones. */
+  --beside: min(100cqw - 6 * var(--button-size) - 20px, 100cqh * var(--ratio));
+  --between: min(100cqw, (100cqh - 2 * var(--button-size) - 20px) * var(--ratio));
+  width: max(var(--beside), var(--between));
+  aspect-ratio: var(--ratio);
+  display: block;
+  object-fit: contain;
+  cursor: grab !important;
+}
+
+.image-viewer-stage img:active {
+  cursor: grabbing !important;
+}
+
+.image-viewer-controls,
+.image-viewer-close {
+  position: absolute;
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  background: #f0f0f0;
+  border-radius: 999px;
+  box-shadow: 0 2px 16px rgb(0 0 0 / 30%);
+}
+
+.image-viewer-close {
+  top: max(var(--edge), env(safe-area-inset-top));
+}
+
+.image-viewer-controls {
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+}
+
+.image-viewer button {
+  display: grid;
+  place-items: center;
+  width: var(--button-size);
+  height: var(--button-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: #141416;
+  cursor: pointer !important;
+}
+
+.image-viewer-controls button {
+  background: transparent;
+}
+
+.image-viewer button svg {
+  pointer-events: none;
+}
+
+.image-viewer button:disabled {
+  opacity: 0.35;
+  cursor: default !important;
+}
+
+.image-viewer button:enabled:hover {
+  background: #fff;
+}
+
+.image-viewer button:enabled:active {
+  background: #d0d0d2;
+}
+
+@media (max-width: 600px) {
+  .image-viewer-stage {
+    padding-inline: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .image-viewer-stage img.smooth {
+    transition: transform 180ms ease-out;
+  }
+
+  .image-viewer::backdrop {
+    animation: dim-image-backdrop 420ms ease-in-out;
+  }
+
+  .image-viewer-close,
+  .image-viewer-controls {
+    animation: reveal-image-controls 240ms 140ms ease-out backwards;
+  }
+}
+
+@keyframes dim-image-backdrop {
+  from { background: transparent; }
+}
+
+@keyframes reveal-image-controls {
+  from { opacity: 0; }
+}

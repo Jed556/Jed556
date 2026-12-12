@@ -1,0 +1,50 @@
+.amp-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  pointer-events: none;
+  user-select: none;
+  color: #f3f4f6;
+  font: 500 11px/1.35 Inter, sans-serif;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transform: scale(0.95) translateY(4px);
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.amp-tooltip.below {
+  transform: scale(0.95) translateY(-4px);
+}
+
+.amp-tooltip.visible[aria-hidden="false"] {
+  opacity: 1;
+  transform: none;
+}
+
+.amp-tooltip-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  transform-origin: top left;
+  background: rgb(30 30 30 / 95%);
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 50%), 0 8px 10px -6px rgb(0 0 0 / 40%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.amp-tooltip-label {
+  position: relative;
+  display: block;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  overflow-wrap: anywhere;
+  padding: 4px 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amp-tooltip {
+    transition: none;
+  }
+}

@@ -79,7 +79,7 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({ isLoading = false })
 
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
             <span style={{ color: 'rgba(255,255,255,0.6)' }}>Renderer:</span>
-            <span style={{ maxWidth: '170px', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={gpu}>
+            <span style={{ maxWidth: '170px', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-tooltip={gpu} tabIndex={0}>
               {gpu}
             </span>
           </div>
@@ -139,9 +139,14 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({ isLoading = false })
       )}
 
       {/* Pill Toggle Button */}
-      <div
+      <button
+        type="button"
+        aria-label={expanded ? 'Hide GPU details' : 'Show GPU details'}
+        aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
         style={{
+          font: 'inherit',
+          letterSpacing: 'inherit',
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
@@ -171,7 +176,7 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({ isLoading = false })
           {isLoaded ? `T${tier} (${quality.toUpperCase()})` : 'DETECTING...'}
         </span>
         <span style={{ fontSize: '9px', opacity: 0.5 }}>{expanded ? '▼' : '▲'}</span>
-      </div>
+      </button>
     </div>
   );
 };

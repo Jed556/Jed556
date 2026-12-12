@@ -12,6 +12,7 @@ import Section5DOM from './components/sections/Section5/Section5DOM';
 import LoadingScreen from './components/loading/LoadingScreen';
 import { QualityBadge } from './components/hud/QualityBadge';
 import ScrollIndicator from './components/ui/ScrollIndicator';
+import TooltipHost from './components/ui/TooltipHost';
 import './index.css';
 
 function App() {
@@ -42,6 +43,7 @@ function App() {
       <CustomCursor />
       <QualityBadge isLoading={isLoading} />
       <ScrollIndicator animationReady={animationReady} />
+      <TooltipHost />
       {/* <FloatingMenu /> */}
     </CursorProvider>
   );

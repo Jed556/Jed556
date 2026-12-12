@@ -1192,7 +1192,7 @@ const Section2 = () => {
         <MainTitleGroup>
           {/* 15 Instanced Main Titles (5 Rows with Left, Right, and Center copies) */}
           <InstancedProjectsBackground />
-          {/* "M" (Cursive) */}
+          {/* Keep both tails on the filled row's plane so parallax preserves the P–R and R–O gaps. */}
           <CanvasText
             animationType="main-title"
             text="M"
@@ -1200,8 +1200,9 @@ const Section2 = () => {
             color="#000000"
             width={800}
             height={900}
-            position={[-7.15, 2.1, 2.5]}
-            rotation={[0, 0, 0.6]}
+            position={[-7.33, 2.86, 2.01]}
+            scale={[0.83, 0.69, 1]}
+            rotation={[0, 0, 0.69]}
           />
           {/* "y" (Cursive) */}
           <CanvasText
@@ -1211,8 +1212,8 @@ const Section2 = () => {
             color="#000000"
             width={600}
             height={800}
-            position={[-5.3, 2.1, 2.5]}
-            rotation={[0, 0, 0.4]}
+            position={[-5.44, 3.1, 2.01]}
+            rotation={[0, 0, 0.42]}
           />
 
           {/* Dynamic Project Type (Bottom Right) */}

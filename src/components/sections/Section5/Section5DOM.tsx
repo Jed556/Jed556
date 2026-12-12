@@ -127,6 +127,7 @@ const Section5DOM: React.FC = () => {
                 <a 
                   key={index}
                   href={contact.url}
+                  aria-label={contact.platform}
                   target={contact.url.startsWith('mailto:') ? undefined : "_blank"}
                   rel="noopener noreferrer"
                   style={{ color: 'white', opacity: 0.8, transition: 'opacity 0.2s' }} 

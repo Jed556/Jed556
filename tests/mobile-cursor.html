@@ -23,10 +23,24 @@
     createElement(CursorProvider, null, createElement(ReadyCursor))
   );
 
-  function touch(type, x = 40) {
+  function touch(type, x = 40, y = 40) {
     const event = new Event(type, { bubbles: true });
-    event.touches = type === 'touchend' ? [] : [{ clientX: x, clientY: 40 }];
+    event.touches = type === 'touchend' ? [] : [{ clientX: x, clientY: y }];
     card.dispatchEvent(event);
+  }
+  function tilt() {
+    const wrapper = document.querySelector('.cursor-wrapper');
+    const matrix = new DOMMatrix(getComputedStyle(wrapper).transform);
+    return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+  }
+  async function checkSwipe(direction) {
+    let peak = 0;
+    for (let i = 1; i <= 12; i++) {
+      touch('touchmove', direction > 0 ? 40 + i * 16 : 232 - i * 16);
+      await new Promise(requestAnimationFrame);
+      peak = Math.max(peak, direction * tilt());
+    }
+    if (peak < 1 || peak > 12.01) throw Error('Unexpected swipe tilt ' + direction * peak);
   }
   try {
     await wait(200);
@@ -34,7 +48,16 @@
       card.dataset.cursor = 'pointer';
       touch('touchstart');
       await wait(100);
-      if (swipe) touch('touchmove', 80);
+      if (Math.abs(tilt()) > 0.1) throw Error('Tilt on stationary tap');
+      if (swipe) {
+        touch('touchmove', 40, 120);
+        await wait(80);
+        if (Math.abs(tilt()) > 0.1) throw Error('Tilt on vertical swipe');
+        await checkSwipe(1);
+        await checkSwipe(-1);
+        await wait(400);
+        if (Math.abs(tilt()) > 0.1) throw Error('Tilt did not settle');
+      }
       if (!document.querySelector('.cursor-tap-ripple')) throw Error('Missing touch feedback');
       touch('touchend');
       delete card.dataset.cursor;

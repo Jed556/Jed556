@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { flatProjects, type FlatProject } from '../data/projects';
 import { scrollManager } from '../utils/ScrollManager';
+import { useScrollState } from '../utils/useScrollState';
 
 interface Viewer {
   project: FlatProject;
@@ -30,15 +31,16 @@ function readViewer(): Viewer | null {
   return openViewer(project, page >= 1 && page <= pageCount(project) ? page - 1 : 0);
 }
 
-function writeHash(viewer: Viewer | null) {
-  let hash = `#${scrollManager.currentSection + 1}`;
+function writeHash(viewer: Viewer | null, mode: 'push' | 'replace') {
+  let hash = `#${scrollManager.destinationSection + 1}`;
   if (viewer && hash === '#3') {
     const params = new URLSearchParams({ id: viewer.project.id });
     if (pageCount(viewer.project) > 1) params.set('p', String(viewer.currentIndex + 1));
     hash += `?${params}`;
   }
   if (window.location.hash !== hash) {
-    window.history.replaceState(window.history.state, '', hash);
+    if (mode === 'push') window.history.pushState(window.history.state, '', hash);
+    else window.history.replaceState(window.history.state, '', hash);
   }
 }
 
@@ -56,43 +58,52 @@ function move(viewer: Viewer, step: number): Viewer {
 
 export function useProjectNavigation() {
   const [viewer, setViewer] = useState(readViewer);
-  const openProject = useCallback((index: number) => setViewer(openViewer(flatProjects[index])), []);
+  const nearGallery = useScrollState(state => Math.abs(state.scrollValue - 2) <= 0.4);
+
+  const openProject = useCallback((index: number) => {
+    if (scrollManager.destinationSection !== 2) return;
+    const next = openViewer(flatProjects[index]);
+    writeHash(next, 'push');
+    setViewer(next);
+  }, []);
+
+  const closeProject = useCallback(() => {
+    writeHash(null, 'push');
+    setViewer(null);
+  }, []);
 
   useEffect(() => {
-    let section = scrollManager.currentSection;
-    writeHash(viewer);
-
     const restore = () => {
-      section = scrollManager.currentSection;
       const next = readViewer();
-      writeHash(next);
+      // Normalize deep links without creating another stop or dropping Forward.
+      writeHash(next, 'replace');
       setViewer(current => current && next?.project === current.project
         ? move(current, next.currentIndex - current.currentIndex)
         : next);
     };
 
-    const onScroll = () => {
-      if (section !== scrollManager.currentSection) {
-        section = scrollManager.currentSection;
-        writeHash(null);
-      }
-      if (viewer && (section !== 2 || Math.abs(scrollManager.scrollValue - 2) > 0.4)) {
-        setViewer(null);
-      }
-    };
+    restore();
+    window.addEventListener('popstate', restore);
     window.addEventListener('hashchange', restore);
-    scrollManager.addEventListener('scrollUpdate', onScroll);
+    scrollManager.addEventListener('sectionChange', closeProject);
     return () => {
+      window.removeEventListener('popstate', restore);
       window.removeEventListener('hashchange', restore);
-      scrollManager.removeEventListener('scrollUpdate', onScroll);
+      scrollManager.removeEventListener('sectionChange', closeProject);
     };
-  }, [viewer]);
+  }, [closeProject]);
 
   return {
-    viewer,
+    // Let the camera reach the gallery before the sheet covers and pauses it.
+    viewer: nearGallery ? viewer : null,
     openProject,
-    closeProject: () => setViewer(null),
-    moveSlide: (step: number) => setViewer(current => current && move(current, step)),
+    closeProject,
+    moveSlide: (step: number) => {
+      if (!viewer) return;
+      const next = move(viewer, step);
+      writeHash(next, 'replace');
+      setViewer(next);
+    },
     onCovered: () => setViewer(current => current && current.project === viewer?.project && !current.covered
       ? { ...current, covered: true } : current),
   };

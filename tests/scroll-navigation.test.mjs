@@ -52,3 +52,44 @@ test('clicking the section being passed through redirects the animation immediat
   advance(700);
   assert.equal(manager.scrollValue, 2);
 });
+
+test('only chosen destinations are reported during a multi-section jump', async t => {
+  const { manager, advance } = await navigation(t);
+  const visits = [];
+  manager.addEventListener('sectionChange', () => visits.push(manager.destinationSection));
+  manager.setSection(4);
+  advance(100);
+  advance(750);
+  assert.equal(manager.currentSection, 2);
+  assert.equal(manager.destinationSection, 4);
+  manager.setSection(4);
+  advance(850);
+  assert.deepEqual(visits, [4]);
+});
+
+test('history jumps animate from the current frame and do not report new visits', async t => {
+  const browser = new EventTarget();
+  browser.location = { hash: '#5' };
+  globalThis.window = browser;
+  t.after(() => { delete globalThis.window; });
+  const { manager, advance } = await navigation(t);
+  assert.equal(manager.scrollValue, 4, 'Initial load starts directly at the linked section');
+  manager.addEventListener('sectionChange', () => assert.fail('History replay created a new visit'));
+  browser.location.hash = '#1';
+  browser.dispatchEvent(new Event('popstate'));
+  assert.equal(manager.scrollValue, 4);
+  advance(100);
+  advance(750);
+  assert.equal(manager.scrollValue, 2);
+  browser.dispatchEvent(new Event('hashchange'));
+  advance(100);
+  assert.ok(manager.scrollValue < 2, 'The second event must not restart the jump');
+  const before = manager.scrollValue;
+  browser.location.hash = '#5';
+  browser.dispatchEvent(new Event('popstate'));
+  assert.equal(manager.scrollValue, before);
+  advance(100);
+  assert.ok(manager.scrollValue > before);
+  advance(1200);
+  assert.equal(manager.scrollValue, 4);
+});

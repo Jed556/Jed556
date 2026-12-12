@@ -162,7 +162,7 @@ export default function CustomCursor() {
     wrapperX.set(x.get());
     wrapperY.set(y.get());
 
-    if (isClickable && !isMobile) {
+    if (isClickable && (!isMobile || isSwipingRef.current)) {
       // Use the spring's horizontal speed so the star eases upright as it stops.
       const tilt = x.getVelocity() * 0.012;
       wrapperAngle.set(Math.max(-12, Math.min(12, tilt)));

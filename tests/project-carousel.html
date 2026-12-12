@@ -9,7 +9,7 @@
 <div id="fixture"></div>
 <output>Running…</output>
 <script type="module">
-  import { createElement } from 'react';
+  import { createElement, StrictMode } from 'react';
   import { createRoot } from 'react-dom/client';
   import { flushSync } from 'react-dom';
   import { flatProjects } from '../src/data/projects.ts';
@@ -73,7 +73,7 @@
     };
     location.hash = '#3?id=amp';
     await until(() => scrollManager.currentSection === 2, 'Section 3 did not open');
-    flushSync(() => root.render(createElement(Gallery)));
+    flushSync(() => root.render(createElement(StrictMode, null, createElement(Gallery))));
     await checkHash('#3?id=amp&p=1');
     await until(() => visible(first), 'First slide did not appear');
     await until(() => started.has(second) && started.has(last), 'Both neighbors should preload');
@@ -99,6 +99,58 @@
     click('Show preview 2');
     await checkHash('#3?id=amp&p=2');
     await until(() => visible(second) && !visible(project.previews[1]), 'Full image did not replace preview');
+
+    // The image viewer should leave the project, slide and shareable URL intact.
+    const slide = imageFor(second);
+    const trigger = slide.closest('button');
+    await until(() => fixture.querySelectorAll('.modal-media-inner').length === 1, 'Slides did not settle');
+    const source = slide.getBoundingClientRect();
+    const radius = parseFloat(getComputedStyle(slide).borderTopLeftRadius);
+    if (!radius || Math.abs(source.height - source.width * slide.naturalHeight / slide.naturalWidth) > 1) {
+      throw new Error('Rounded image frame does not match the picture');
+    }
+    trigger.focus();
+    flushSync(() => trigger.click());
+    const viewer = fixture.querySelector('dialog[open]');
+    const enlarged = viewer?.querySelector('img');
+    if (enlarged?.getAttribute('src') !== second) throw new Error('Wrong image opened');
+    const bounds = () => enlarged.getBoundingClientRect();
+    const settled = () => enlarged.getAnimations().length === 0;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const [opening] = enlarged.getAnimations();
+      if (!opening) throw new Error('Missing image opening animation');
+      opening.currentTime = 0;
+      const start = bounds();
+      const visibleRadius = () => parseFloat(getComputedStyle(enlarged).borderTopLeftRadius)
+        * bounds().width / enlarged.offsetWidth;
+      if (['left', 'top', 'width', 'height'].some(key => Math.abs(start[key] - source[key]) > 1)
+          || Math.abs(visibleRadius() - radius) > 1) {
+        throw new Error('Opening jumped away from the rounded carousel image');
+      }
+      opening.currentTime = opening.effect.getTiming().duration / 2;
+      if (visibleRadius() <= 0 || visibleRadius() >= radius) throw new Error('Corners did not ease to square');
+    }
+    await until(settled, 'Image did not settle');
+    if (parseFloat(getComputedStyle(enlarged).borderTopLeftRadius)) throw new Error('Viewer kept rounded corners');
+    const fit = bounds();
+    if (fit.left < -1 || fit.top < -1 || Math.abs(fit.left + fit.right - innerWidth) > 1 ||
+        Math.abs(fit.top + fit.bottom - innerHeight) > 1) {
+      throw new Error('Image did not fit at the viewport center');
+    }
+    click('Zoom in');
+    await until(() => bounds().width > fit.width && settled(), 'Zoom in failed');
+    click('Zoom out');
+    await until(() => Math.abs(bounds().width - fit.width) < 1 && settled(), 'Zoom out failed');
+    const wheel = new WheelEvent('wheel', { deltaY: -500, bubbles: true, cancelable: true });
+    enlarged.dispatchEvent(wheel);
+    await until(() => bounds().width > fit.width, 'Wheel zoom failed');
+    if (!wheel.defaultPrevented) throw new Error('Wheel escaped the image viewer');
+    click('Fit to screen');
+    await until(() => Math.abs(bounds().left - fit.left) < 1 && Math.abs(bounds().width - fit.width) < 1
+      && settled(), 'Fit did not reset zoom and pan');
+    click('Close image');
+    if (viewer.isConnected || document.activeElement !== trigger) throw new Error('Did not return to slide');
+    await checkHash('#3?id=amp&p=2');
 
     // Wrap before the previous copy of the same slide has finished exiting.
     const pair = flatProjects.find(p => p.name === 'SERVE');

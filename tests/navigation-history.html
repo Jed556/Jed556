@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Open /tests/navigation-history.html on the Vite dev server. -->
+<meta charset="utf-8">
+<title>Section and card history</title>
+<div id="fixture"></div>
+<output>Running…</output>
+<script type="module">
+  import { createElement, StrictMode } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { flushSync } from 'react-dom';
+  import { flatProjects } from '../src/data/projects.ts';
+  import { useProjectNavigation } from '../src/hooks/useProjectNavigation.ts';
+  import { scrollManager } from '../src/utils/ScrollManager.ts';
+
+  const result = document.querySelector('output');
+  const root = createRoot(document.querySelector('#fixture'));
+  let navigation;
+  function Gallery() {
+    navigation = useProjectNavigation();
+    return null;
+  }
+
+  async function until(condition, message) {
+    const deadline = performance.now() + 4000;
+    while (!condition()) {
+      if (performance.now() > deadline) throw new Error(message + ' at ' + location.hash);
+      await new Promise(requestAnimationFrame);
+    }
+  }
+
+  const open = id => flushSync(() => navigation.openProject(flatProjects.find(p => p.id === id).flatIndex));
+  const arrive = section => until(() => scrollManager.scrollValue === section - 1, 'Did not reach section ' + section);
+  async function visit(direction, hash, id, page = 1) {
+    history[direction]();
+    await until(() => location.hash === hash, direction + ' did not reach ' + hash);
+    await until(() => id
+      ? navigation.viewer?.project.id === id && navigation.viewer.currentIndex === page - 1
+      : !navigation.viewer, 'Wrong card for ' + hash);
+  }
+
+  try {
+    scrollManager.setSection(0);
+    await arrive(1);
+    flushSync(() => root.render(createElement(StrictMode, null, createElement(Gallery))));
+    const initial = history.length;
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 300 }));
+    await until(() => location.hash === '#2', 'Wheel did not record the section');
+    scrollManager.setSection(2);
+    await arrive(3);
+    open('amp');
+    flushSync(() => navigation.moveSlide(1));
+    flushSync(() => navigation.moveSlide(1));
+    flushSync(() => navigation.closeProject());
+    open('serve');
+    flushSync(() => navigation.moveSlide(1));
+    scrollManager.setSection(4);
+    await arrive(5);
+    if (history.length !== initial + 6) throw new Error('Extra or missing history entries');
+
+    await visit('back', '#3?id=serve&p=2', 'serve', 2);
+    await arrive(3);
+    await visit('back', '#3');
+    await visit('back', '#3?id=amp&p=3', 'amp', 3);
+    flushSync(() => navigation.moveSlide(-1));
+    await visit('back', '#3');
+    await visit('back', '#2');
+    await visit('back', '#1');
+    await arrive(1);
+    await visit('forward', '#2');
+    await visit('forward', '#3');
+    await visit('forward', '#3?id=amp&p=2', 'amp', 2);
+    await visit('forward', '#3');
+    await visit('forward', '#3?id=serve&p=2', 'serve', 2);
+    await visit('forward', '#5');
+    await arrive(5);
+    if (history.length !== initial + 6) throw new Error('Replay rewrote history');
+    result.textContent = 'Passed';
+  } catch (error) {
+    result.textContent = error.message;
+    throw error;
+  } finally {
+    root.unmount();
+  }
+</script>

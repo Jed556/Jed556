@@ -80,6 +80,7 @@
 }
 
 html {
+  -webkit-touch-callout: none;
   scroll-behavior: smooth;
   overscroll-behavior-y: none;
   overscroll-behavior-x: none;

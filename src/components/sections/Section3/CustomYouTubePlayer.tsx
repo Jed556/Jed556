@@ -192,7 +192,7 @@ export function CustomYouTubePlayer({ videoId, title, poster, finishAudioExit }:
               </button>
               <button
                 aria-label="Show YouTube controls for video quality"
-                title="YouTube settings and quality"
+                data-tooltip="YouTube settings and quality"
                 onClick={() => switchControls(true)}
               >
                 <Settings /><span className="project-player-quality">Quality</span>

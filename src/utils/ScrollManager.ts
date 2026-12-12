@@ -37,7 +37,9 @@ class ScrollManager extends EventTarget {
   constructor() {
     super();
     if (typeof window !== 'undefined') {
-      this.restoreSectionFromHash();
+      // Load deep links in place. Later history visits animate from the current frame.
+      this.currentSection = this.scrollValue = this.targetScrollValue = this.sectionFromHash();
+      window.addEventListener('popstate', this.restoreSectionFromHash);
       window.addEventListener('hashchange', this.restoreSectionFromHash);
 
       window.addEventListener('wheel', this.handleWheel, { passive: false });
@@ -48,18 +50,19 @@ class ScrollManager extends EventTarget {
     }
   }
 
-  // Address-bar edits and history navigation should land at the same section as a reload.
-  private restoreSectionFromHash = () => {
-    const section = parseInt(window.location.hash.slice(1), 10);
-    const index = section >= 1 && section <= this.totalSections ? section - 1 : 0;
-    if (index === this.currentSection) return;
+  // currentSection follows the scene through intermediate sections during a jump.
+  public get destinationSection() {
+    return this.jumpTarget ?? this.currentSection;
+  }
 
-    this.jumpTarget = null;
-    this.lockedDirection = 0;
-    this.touchVelocity = 0;
-    this.currentSection = this.scrollValue = this.targetScrollValue = index;
-    this.internalScrollValue = this.targetInternalScrollValue = 0;
-    this.startAnimationLoop();
+  private sectionFromHash() {
+    const section = parseInt(window.location.hash.slice(1), 10);
+    return section >= 1 && section <= this.totalSections ? section - 1 : 0;
+  }
+
+  private restoreSectionFromHash = () => {
+    const index = this.sectionFromHash();
+    if (index !== this.destinationSection) this.jumpToSection(index);
   };
 
   public setInternalScrollLimit(section: number, limit: number) {
@@ -144,6 +147,7 @@ class ScrollManager extends EventTarget {
   };
 
   private applyScrollDelta(delta: number) {
+    const previous = this.destinationSection;
     this.currentStiffness = 8.0;
     this.jumpTarget = null; // Cancel any active jump when user manually scrolls
 
@@ -212,6 +216,7 @@ class ScrollManager extends EventTarget {
       }
     }
 
+    if (this.destinationSection !== previous) this.dispatchEvent(new Event('sectionChange'));
     this.startAnimationLoop();
   }
 
@@ -336,6 +341,12 @@ class ScrollManager extends EventTarget {
   };
 
   public setSection(index: number) {
+    const previous = this.destinationSection;
+    this.jumpToSection(index);
+    if (index !== previous) this.dispatchEvent(new Event('sectionChange'));
+  }
+
+  private jumpToSection(index: number) {
     // During a jump, currentSection can be a section we're only passing through.
     if (this.jumpTarget === index) return;
 
@@ -364,6 +375,7 @@ class ScrollManager extends EventTarget {
     // Smoothly reset internal scroll when jumping to a section via nav dot
     this.targetInternalScrollValue = 0;
     this.lockedDirection = 0;
+    this.touchVelocity = 0;
 
     this.startAnimationLoop();
   }

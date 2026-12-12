@@ -40,6 +40,8 @@ Open a project in Section 3 and copy the address bar URL. A link ending in `#3?i
 
 Give each new project a unique, stable `id` in `src/data/projects.ts` so links survive renaming and reordering.
 
+Browser Back and Forward animate between visited sections and project cards. Changing slides updates `p` in the current entry, so returning to a card restores its last viewed slide. Closing a card adds the gallery (`#3`) to history.
+
 ## Project structure (important files/folders)
 - `src/` — application source: components, pages, assets, hooks, and utils. The React entry is `main.tsx` / `App.tsx`.
 - `public/` — static assets (fonts, icons, project screenshots used by the site).

@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Open /tests/tooltip.html on the Vite dev server. -->
+<meta charset="utf-8">
+<title>Shared tooltip interactions</title>
+<div id="fixture"></div>
+<button aria-label="Play" style="position:fixed;top:0;left:0"><span>▶</span></button>
+<button aria-label="Audio" data-tooltip="Mute" style="position:fixed;top:0;left:48px">♪</button>
+<dialog><button aria-label="Zoom in" data-tooltip="Zoom in (+)">+</button></dialog>
+<output>Running…</output>
+<script type="module">
+  import { createElement } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { flushSync } from 'react-dom';
+  import TooltipHost from '../src/components/ui/TooltipHost.tsx';
+
+  const result = document.querySelector('output');
+  const [play, mute, zoom] = document.querySelectorAll('button');
+  const dialog = document.querySelector('dialog');
+  const root = createRoot(document.querySelector('#fixture'));
+  const pointer = (node, type, pointerType = 'mouse') =>
+    node.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
+  const visible = () => document.querySelector('[role="tooltip"][aria-hidden="false"]');
+  const label = () => visible()?.querySelector('.amp-tooltip-label').textContent;
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function until(condition, message) {
+    const deadline = performance.now() + 1500;
+    while (!condition()) {
+      if (performance.now() > deadline) throw new Error(message);
+      await new Promise(requestAnimationFrame);
+    }
+  }
+
+  try {
+    flushSync(() => root.render(createElement(TooltipHost)));
+    pointer(play, 'pointerover', 'touch');
+    await wait(150);
+    if (visible()) throw new Error('A tap showed a hover tooltip');
+    pointer(play.firstChild, 'pointerover');
+    await until(() => label() === 'Play', 'Nested icon did not show its button label');
+    const box = visible();
+    const bounds = box.getBoundingClientRect();
+    if (bounds.left < 7 || bounds.top < play.getBoundingClientRect().bottom) {
+      throw new Error('Top-left tooltip did not flip and stay in the viewport');
+    }
+    play.setAttribute('aria-label', 'Pause');
+    await until(() => label() === 'Pause', 'Active label did not update');
+    pointer(play, 'pointerout');
+    pointer(mute, 'pointerover');
+    await until(() => label() === 'Mute', 'Custom text did not override the accessible name');
+    if (visible() !== box) throw new Error('Nearby controls did not share a tooltip');
+    await wait(250);
+    if (box.textContent !== 'Mute') throw new Error('Previous labels remained after transition');
+    mute.remove();
+    await until(() => !visible(), 'Removed control left a tooltip behind');
+    dialog.showModal();
+    zoom.focus();
+    await until(() => label() === 'Zoom in (+)', 'Keyboard focus did not show the shortcut');
+    if (!dialog.contains(visible())) throw new Error('Tooltip is behind the modal dialog');
+    zoom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await until(() => !visible(), 'Escape did not hide the tooltip');
+    result.textContent = 'Passed';
+  } catch (error) {
+    result.textContent = error.message;
+    throw error;
+  } finally {
+    dialog.close();
+    root.unmount();
+  }
+</script>

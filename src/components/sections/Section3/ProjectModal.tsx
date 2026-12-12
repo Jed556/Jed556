@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { FlatProject } from '../../../data/projects';
-import { motion, AnimatePresence, usePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useIsPresent, usePresence, useReducedMotion } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { CustomYouTubePlayer } from './CustomYouTubePlayer';
+import { ImageViewer } from './ImageViewer';
 
 import './ProjectModal.css';
 
@@ -22,12 +23,17 @@ const isYouTube = (src: string) => src.includes('youtube.com') || src.includes('
 
 function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt: string }) {
   const image = useRef<HTMLImageElement>(null);
-  const [ready, setReady] = useState(false);
+  const [previewRatio, setPreviewRatio] = useState<number>();
+  const [fullRatio, setFullRatio] = useState<number>();
+  const ratio = fullRatio ?? previewRatio;
+  const [origin, setOrigin] = useState<HTMLImageElement | null>(null);
+  const isPresent = useIsPresent();
 
   useEffect(() => {
     let active = true;
-    image.current!.decode().then(() => {
-      if (active) setReady(true);
+    const full = image.current!;
+    full.decode().then(() => {
+      if (active) setFullRatio(full.naturalWidth / full.naturalHeight);
     }).catch(() => {
       // Keep the gallery preview if the full image fails to decode.
     });
@@ -38,18 +44,45 @@ function SlideImage({ src, preview, alt }: { src: string; preview?: string; alt:
   // image, then swap in the full-size element once it has decoded.
   return (
     <>
-      {!ready && preview && preview !== src && (
-        <img crossOrigin="anonymous" src={preview} alt={alt} className="modal-media-content" />
+      <button
+        type="button"
+        className="modal-image-trigger"
+        style={{ '--ratio': ratio } as React.CSSProperties}
+        aria-label={`Enlarge ${alt} image`}
+        aria-haspopup="dialog"
+        disabled={!isPresent || !ratio}
+        onClick={event => {
+          const visible = event.currentTarget.querySelector<HTMLImageElement>('img:not([hidden])');
+          if (visible?.naturalWidth) setOrigin(visible);
+        }}
+      >
+        {!fullRatio && preview && preview !== src && (
+          <img
+            crossOrigin="anonymous"
+            src={preview}
+            alt={alt}
+            className="modal-media-content"
+            onLoad={({ currentTarget }) => setPreviewRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
+          />
+        )}
+        <img
+          ref={image}
+          hidden={!fullRatio}
+          crossOrigin="anonymous"
+          fetchPriority="high"
+          src={src}
+          alt={alt}
+          className="modal-media-content"
+        />
+      </button>
+      {origin && isPresent && (
+        <ImageViewer
+          origin={origin}
+          src={fullRatio ? src : origin.src}
+          alt={alt}
+          onClose={() => setOrigin(null)}
+        />
       )}
-      <img
-        ref={image}
-        hidden={!ready}
-        crossOrigin="anonymous"
-        fetchPriority="high"
-        src={src}
-        alt={alt}
-        className="modal-media-content"
-      />
     </>
   );
 }
@@ -221,7 +254,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`modal-external-btn ${isYouTubeLink ? 'youtube' : isGithubLink ? 'github' : ''}`}
-                title={isYouTubeLink ? 'Watch on YouTube' : isGithubLink ? 'View on GitHub' : 'Open Link'}
+                aria-label={isYouTubeLink ? 'Watch on YouTube' : isGithubLink ? 'View on GitHub' : 'Open project link'}
               >
                 {isYouTubeLink ? (
                   <img src="/icons/youtube.svg" width={24} height={24} alt="YouTube" />
@@ -293,6 +326,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 <button
                   onClick={() => moveSlide(-1)}
                   aria-label="Previous preview"
+                  data-tooltip="Previous"
                   className="modal-nav-btn modal-nav-prev"
                 >
                   <ChevronLeft size={24} />
@@ -301,6 +335,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 <button
                   onClick={() => moveSlide(1)}
                   aria-label="Next preview"
+                  data-tooltip="Next"
                   className="modal-nav-btn modal-nav-next"
                 >
                   <ChevronRight size={24} />
@@ -313,6 +348,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                       key={idx}
                       onClick={() => moveSlide(idx - currentIndex)}
                       aria-label={`Show preview ${idx + 1}`}
+                      data-tooltip={`Preview ${idx + 1}`}
                       aria-current={idx === currentIndex}
                       className={`modal-dot ${idx === currentIndex ? 'active' : ''}`}
                     />

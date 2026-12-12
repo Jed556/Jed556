@@ -219,9 +219,17 @@ const ScrollIndicator: React.FC<ScrollIndicatorProps> = ({ animationReady = fals
       className="global-scroll-indicator"
       onClick={handleClick}
       role="button"
+      inert={!shouldShow}
       tabIndex={0}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          handleClick();
+        }
+      }}
       data-cursor="pointer"
       aria-label="Scroll to navigate"
+      data-tooltip="Next section"
       style={{
         pointerEvents: shouldShow ? 'auto' : 'none',
         opacity: shouldShow ? 1 : 0,
