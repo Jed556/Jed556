@@ -5,7 +5,6 @@ import CustomCursor from './components/cursor/CustomCursor';
 // import FloatingMenu from './components/menu/FloatingMenu';
 import WebGLBackground from './components/background/WebGLBackground';
 import CinematicBorders from './components/layout/CinematicBorders';
-import CameraBorders from './components/layout/CameraBorders';
 import Section1DOM from './components/sections/Section1/Section1DOM';
 import Section4DOM from './components/sections/Section4/Section4DOM';
 import Section5DOM from './components/sections/Section5/Section5DOM';
@@ -35,7 +34,6 @@ function App() {
         {isLoading && <LoadingScreen key="loading" onComplete={() => setIsLoading(false)} />}
       </AnimatePresence>
       <CinematicBorders isLoading={isLoading} />
-      <CameraBorders />
       <Section1DOM startAnimation={animationReady} />
       <Section4DOM />
       <Section5DOM />
