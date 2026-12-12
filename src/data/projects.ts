@@ -42,11 +42,21 @@ export const portfolioProjects: ProjectGroup[] = [
     projects: [
       {
         name: "AMP: Auto MIDI Player",
-        description: "Hobby Project. A .NET desktop application using C# and WPF featuring a modern Spotify-inspired interface for playing MIDI files in in-game instruments in Genshin Impact, Sky:CotL, Roblox, Heartopia, and other games. Supports MIDI file parsing, real-time MIDI track playback, note transpositions, and various customizations to enable both direct MIDI playback and automated in-game key simulation.",
-        fullResPreviews: ["/projects/amp.png"],
-        previews: ["/projects/amp-webgl.webp"],
+        description: "Hobby Project. Auto MIDI Player plays MIDI and Guitar Pro files on virtual instruments in Genshin Impact, Roblox, Heartopia, and other games. Players can preview songs, select tracks, and adjust the key and tempo before playing in-game. The current desktop app uses Rust and Tauri with a Svelte and TypeScript interface. The legacy Windows version was built with C# and WPF on .NET.",
+        fullResPreviews: [
+          "/projects/amp/studio.png",
+          "/projects/amp/discover.png",
+          "/projects/amp/instrument.png",
+          "/projects/amp/guitar-chords.png"
+        ],
+        previews: [
+          "/projects/amp/studio-webgl.webp",
+          "/projects/amp/discover-webgl.webp",
+          "/projects/amp/instrument-webgl.webp",
+          "/projects/amp/guitar-chords-webgl.webp"
+        ],
         date: "January 2026",
-        skills: ["C#", "WPF", "SQLite", "Visual Studio"],
+        skills: ["Rust", "Tauri", "Svelte", "TypeScript", "SQLite", "Vite"],
         link: "https://github.com/Jed556/AutoMidiPlayer"
       },
       {
