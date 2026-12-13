@@ -20,6 +20,15 @@ export const portfolioProjects: ProjectGroup[] = [
     type: "Web Development",
     projects: [
       {
+        id: "herald",
+        name: "Herald",
+        description: "A medical supply storefront for Herald Medical and General Trading. Clinics and caregivers can browse equipment, check stock, and save items for later. At checkout, the store turns the cart and delivery details into an itemized WhatsApp message for the customer to review and send.",
+        fullResPreviews: ["/projects/herald/home.png", "/projects/herald/catalog.png", "/projects/herald/product.png"],
+        previews: ["/projects/herald/home-webgl.webp", "/projects/herald/catalog-webgl.webp", "/projects/herald/product-webgl.webp"],
+        date: "September 2026",
+        skills: ["React", "JavaScript", "Tailwind CSS"]
+      },
+      {
         id: "serve",
         name: "SERVE",
         description: "Internship Project. SERVE: System for Evaluating Responses and Valuing Experiences is a web-based customer satisfaction and feedback management system for DOST CALABARZON, enabling efficient collection and monitoring of responses for units in the department. Implemented configurable branding, dynamic form creation, analytics dashboards, report generation, and database backup and export capabilities to support flexible and data-driven feedback management.",
@@ -78,6 +87,15 @@ export const portfolioProjects: ProjectGroup[] = [
   {
     type: "Internet of Things",
     projects: [
+      {
+        id: "agrikitph",
+        name: "AgriKitPH",
+        description: "AgriKitPH uses ESP32 devices to monitor soil moisture, temperature, pH, electrical conductivity, and nutrient levels. Farmers can compare plots, track changes in nitrogen, phosphorus, and potassium over time, and set target ranges in the dashboard. Each device sends SMS alerts when readings fall outside those ranges.",
+        fullResPreviews: ["/projects/agrikitph/dashboard.png", "/projects/agrikitph/charts.png", "/projects/agrikitph/devices.png"],
+        previews: ["/projects/agrikitph/dashboard-webgl.webp", "/projects/agrikitph/charts-webgl.webp", "/projects/agrikitph/devices-webgl.webp"],
+        date: "December 2026",
+        skills: ["ESP32", "IoT", "C++", "React", "JavaScript", "Firebase"]
+      },
       {
         id: "quietrack",
         name: "QuieTrack",
