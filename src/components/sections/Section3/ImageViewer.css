@@ -2,6 +2,13 @@
   container-type: size;
 }
 
+/* Keep moving images on their own layer even after the slide's fade ends.
+   Otherwise Chromium can leave single-pixel trails on the background. */
+.modal-media-inner:has(> .modal-image-trigger),
+.image-viewer-stage img {
+  will-change: transform;
+}
+
 .modal-image-trigger {
   /* Keep the rounded frame tight to the picture in either orientation. */
   width: min(100cqw, 100cqh * var(--ratio, 0));

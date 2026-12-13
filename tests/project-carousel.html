@@ -139,6 +139,13 @@
     const viewer = fixture.querySelector('dialog[open]');
     const enlarged = viewer?.querySelector('img');
     if (enlarged?.getAttribute('src') !== second) throw new Error('Wrong image opened');
+    // The slide fade finishes before the translation. Keep the layer hint on
+    // both transform targets even when there is no active opacity animation.
+    for (const target of [trigger.closest('.modal-media-inner'), enlarged]) {
+      if (!getComputedStyle(target).willChange.includes('transform')) {
+        throw new Error('Missing transform layer hint on ' + target.className);
+      }
+    }
     await checkHash('#3?id=amp&p=2&v');
     const bounds = () => enlarged.getBoundingClientRect();
     const settled = () => enlarged.getAnimations().length === 0;
