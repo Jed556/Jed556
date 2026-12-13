@@ -4,6 +4,7 @@ export interface Project {
   description: string;
   previews?: string[];
   fullResPreviews?: string[];
+  previewFit?: "cover" | "contain";
   date?: string;
   skills?: string[] | string[][];
   icon?: string;
@@ -15,6 +16,13 @@ export interface ProjectGroup {
   projects: Project[];
 }
 
+function screenshots(folder: string, slides: string[]) {
+  return {
+    fullResPreviews: slides.map(slide => `/projects/${folder}/${slide}.png`),
+    previews: slides.map(slide => `/projects/${folder}/${slide}-webgl.webp`),
+  };
+}
+
 export const portfolioProjects: ProjectGroup[] = [
   {
     type: "Web Development",
@@ -23,8 +31,11 @@ export const portfolioProjects: ProjectGroup[] = [
         id: "herald",
         name: "Herald",
         description: "A medical supply storefront for Herald Medical and General Trading. Clinics and caregivers can browse equipment, check stock, and save items for later. At checkout, the store turns the cart and delivery details into an itemized WhatsApp message for the customer to review and send.",
-        fullResPreviews: ["/projects/herald/home.png", "/projects/herald/catalog.png", "/projects/herald/product.png"],
-        previews: ["/projects/herald/home-webgl.webp", "/projects/herald/catalog-webgl.webp", "/projects/herald/product-webgl.webp"],
+        previewFit: "contain",
+        ...screenshots("herald", [
+          "home", "catalog", "product",
+          "catalog-mobile", "product-mobile", "wishlist-mobile",
+        ]),
         date: "September 2026",
         skills: ["React", "JavaScript", "Tailwind CSS"]
       },
@@ -56,18 +67,9 @@ export const portfolioProjects: ProjectGroup[] = [
         id: "amp",
         name: "AMP: Auto MIDI Player",
         description: "Hobby Project. Auto MIDI Player plays MIDI and Guitar Pro files on virtual instruments in Genshin Impact, Roblox, Heartopia, and other games. Players can preview songs, select tracks, and adjust the key and tempo before playing in-game. The current desktop app uses Rust and Tauri with a Svelte and TypeScript interface. The legacy Windows version was built with C# and WPF on .NET.",
-        fullResPreviews: [
-          "/projects/amp/studio.png",
-          "/projects/amp/discover.png",
-          "/projects/amp/instrument.png",
-          "/projects/amp/guitar-chords.png"
-        ],
-        previews: [
-          "/projects/amp/studio-webgl.webp",
-          "/projects/amp/discover-webgl.webp",
-          "/projects/amp/instrument-webgl.webp",
-          "/projects/amp/guitar-chords-webgl.webp"
-        ],
+        ...screenshots("amp", [
+          "studio", "discover", "instrument", "guitar-chords", "playlist", "sheet",
+        ]),
         date: "January 2026",
         skills: ["Rust", "Tauri", "Svelte", "TypeScript", "SQLite", "Vite"],
         link: "https://github.com/Jed556/AutoMidiPlayer"
@@ -91,8 +93,11 @@ export const portfolioProjects: ProjectGroup[] = [
         id: "agrikitph",
         name: "AgriKitPH",
         description: "AgriKitPH uses ESP32 devices to monitor soil moisture, temperature, pH, electrical conductivity, and nutrient levels. Farmers can compare plots, track changes in nitrogen, phosphorus, and potassium over time, and set target ranges in the dashboard. Each device sends SMS alerts when readings fall outside those ranges.",
-        fullResPreviews: ["/projects/agrikitph/dashboard.png", "/projects/agrikitph/charts.png", "/projects/agrikitph/devices.png"],
-        previews: ["/projects/agrikitph/dashboard-webgl.webp", "/projects/agrikitph/charts-webgl.webp", "/projects/agrikitph/devices-webgl.webp"],
+        previewFit: "contain",
+        ...screenshots("agrikitph", [
+          "dashboard", "charts", "devices",
+          "dashboard-mobile", "charts-mobile", "devices-mobile",
+        ]),
         date: "December 2026",
         skills: ["ESP32", "IoT", "C++", "React", "JavaScript", "Firebase"]
       },

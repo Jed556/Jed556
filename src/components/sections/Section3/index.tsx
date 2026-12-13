@@ -24,6 +24,7 @@ flatProjects.forEach((item) => {
 
 // Card layout
 const CARD_WIDTH = 8.0;
+const SCREENSHOT_CAPTION_HEIGHT = 1.45;
 const Y_SEGMENTS = 32;
 
 // Squeeze effect
@@ -54,6 +55,7 @@ const makeSqueezeShader = (
     
     // Default aspect to 1.0, updated via uniforms dynamically if needed
     shader.uniforms.uAspect = { value: width / height };
+    shader.uniforms.uContain = { value: false };
     shader.uniforms.uTexAspect1 = { value: 1.0 };
     shader.uniforms.uTexAspect2 = { value: 1.0 };
 
@@ -100,6 +102,7 @@ const makeSqueezeShader = (
        uniform sampler2D uTex1;
        uniform sampler2D uTex2;
        uniform float uAspect;
+       uniform bool uContain;
        uniform float uTexAspect1;
        uniform float uTexAspect2;
        ${isRounded ? 'varying vec2 vMyUv;' : 'varying vec2 vUvLocal;'}
@@ -116,6 +119,21 @@ const makeSqueezeShader = (
            newUv.x *= quadAspect / texAspect;
          }
          return newUv + 0.5;
+       }
+
+       vec4 samplePreview(sampler2D slide, vec2 uv, float aspect) {
+         if (!uContain) return texture2D(slide, getCoverUv(uv, uAspect, aspect));
+
+         // Fit each viewport above the caption, including during a desktop/phone transition.
+         float caption = min(${SCREENSHOT_CAPTION_HEIGHT.toFixed(2)}, uSize.y * 0.4);
+         vec2 area = uSize - vec2(0.4, caption + 0.2);
+         vec2 size = vec2(aspect, 1.0) * min(area.x / aspect, area.y);
+         vec2 pos = (uv - 0.5) * uSize - vec2(0.0, (caption - 0.2) * 0.5);
+         vec2 coords = pos / size + 0.5;
+         if (any(lessThan(coords, vec2(0.0))) || any(greaterThan(coords, vec2(1.0)))) {
+           return vec4(0.016, 0.016, 0.019, 1.0);
+         }
+         return texture2D(slide, coords);
        }
       `
     );
@@ -135,7 +153,6 @@ const makeSqueezeShader = (
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#ifdef USE_MAP
-        // Implement slide and crop logic
         vec2 baseUv = ${isRounded ? 'vMyUv' : 'vUvLocal'};
         
         vec2 uv1 = baseUv;
@@ -144,8 +161,8 @@ const makeSqueezeShader = (
         vec2 uv2 = baseUv;
         uv2.x += (uSlideProgress - 1.0);
         
-        vec4 c1 = texture2D(uTex1, getCoverUv(uv1, uAspect, uTexAspect1));
-        vec4 c2 = texture2D(uTex2, getCoverUv(uv2, uAspect, uTexAspect2));
+        vec4 c1 = samplePreview(uTex1, uv1, uTexAspect1);
+        vec4 c2 = samplePreview(uTex2, uv2, uTexAspect2);
         
         vec4 sampledDiffuseColor;
         if (baseUv.x > 1.01 - uSlideProgress) {
@@ -162,7 +179,7 @@ const makeSqueezeShader = (
         float gradientHeight = 0.5 + (1.0 - baseUv.x) * 0.35; // Left higher than right
         float gradientAlpha = 1.0 - smoothstep(0.0, gradientHeight, baseUv.y);
         gradientAlpha = pow(gradientAlpha, 1.2); // Smoother falloff
-        sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, vec3(0.0), gradientAlpha * 0.95);
+        if (!uContain) sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, vec3(0.0), gradientAlpha * 0.95);
         
         diffuseColor *= sampledDiffuseColor;
       #endif`
@@ -206,9 +223,10 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
   const [textureAspects, setTextureAspects] = useState<number[][]>(flatProjects.map(() => []));
   
   const cardHeights = useMemo(() => {
-    return flatProjects.map((_, index) => {
+    return flatProjects.map((project, index) => {
       const aspect = textureAspects[index]?.[0] || (CARD_WIDTH / maxCardHeight);
-      return Math.min(CARD_WIDTH / aspect, maxCardHeight);
+      const caption = project.previewFit === 'contain' ? SCREENSHOT_CAPTION_HEIGHT : 0;
+      return Math.min(CARD_WIDTH / aspect + caption, maxCardHeight);
     });
   }, [textureAspects, maxCardHeight]);
 
@@ -567,6 +585,8 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             shader.uniforms.uTex2.value = projTextures[nextSlideIdx] || null;
             
             shader.uniforms.uAspect.value = CARD_WIDTH / cardHeights[index];
+            shader.uniforms.uContain.value = flatProjects[index].previewFit === 'contain';
+            shader.uniforms.uSize.value.set(CARD_WIDTH, cardHeights[index]);
             shader.uniforms.uTexAspect1.value = projAspects[slideIdx] || 1.0;
             shader.uniforms.uTexAspect2.value = projAspects[nextSlideIdx] || 1.0;
             

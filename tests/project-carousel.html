@@ -16,9 +16,12 @@
   import { useProjectNavigation } from '../src/hooks/useProjectNavigation.ts';
   import { scrollManager } from '../src/utils/ScrollManager.ts';
   import { ProjectModal } from '../src/components/sections/Section3/ProjectModal.tsx';
+  import { CursorProvider } from '../src/context/CursorContext.tsx';
 
   const project = flatProjects.find(p => p.name === 'AMP: Auto MIDI Player');
-  const [first, second, third, last] = project.fullResPreviews;
+  const [first, second, third] = project.fullResPreviews;
+  const last = project.fullResPreviews.at(-1);
+  const count = project.fullResPreviews.length;
   const fixture = document.querySelector('#fixture');
   const result = document.querySelector('output');
   const root = createRoot(fixture);
@@ -31,12 +34,12 @@
   const delayed = new Promise(resolve => { release = resolve; });
 
   function Gallery() {
-    const { viewer, openProject, closeProject, moveSlide, onCovered } = useProjectNavigation();
+    const { viewer, openProject, closeProject, moveSlide, setImageOpen, onCovered } = useProjectNavigation();
     if (!viewer) return createElement('button', {
       'aria-label': 'Open SERVE', onClick: () => openProject(flatProjects.find(p => p.id === 'serve').flatIndex),
     });
     return createElement(ProjectModal, {
-      key: viewer.project.id, ...viewer, onClose: closeProject, moveSlide, onCovered,
+      key: viewer.project.id, ...viewer, onClose: closeProject, moveSlide, setImageOpen, onCovered,
     });
   }
 
@@ -73,7 +76,7 @@
     };
     location.hash = '#3?id=amp';
     await until(() => scrollManager.currentSection === 2, 'Section 3 did not open');
-    flushSync(() => root.render(createElement(StrictMode, null, createElement(Gallery))));
+    flushSync(() => root.render(createElement(StrictMode, null, createElement(CursorProvider, null, createElement(Gallery)))));
     await checkHash('#3?id=amp&p=1');
     await until(() => visible(first), 'First slide did not appear');
     await until(() => started.has(second) && started.has(last), 'Both neighbors should preload');
@@ -92,15 +95,15 @@
     release();
     await new Promise(requestAnimationFrame);
     if (!visible(first) || visible(second)) throw new Error('Late decode replaced the current slide');
-    click('Show preview 4');
-    await checkHash('#3?id=amp&p=4');
+    click('Show preview ' + count);
+    await checkHash('#3?id=amp&p=' + count);
     click('Next preview');
     await checkHash('#3?id=amp&p=1');
     click('Show preview 2');
     await checkHash('#3?id=amp&p=2');
     await until(() => visible(second) && !visible(project.previews[1]), 'Full image did not replace preview');
 
-    // The image viewer should leave the project, slide and shareable URL intact.
+    // Opening the image adds a viewer flag while keeping the project and slide.
     const slide = imageFor(second);
     const trigger = slide.closest('button');
     await until(() => fixture.querySelectorAll('.modal-media-inner').length === 1, 'Slides did not settle');
@@ -114,6 +117,7 @@
     const viewer = fixture.querySelector('dialog[open]');
     const enlarged = viewer?.querySelector('img');
     if (enlarged?.getAttribute('src') !== second) throw new Error('Wrong image opened');
+    await checkHash('#3?id=amp&p=2&v');
     const bounds = () => enlarged.getBoundingClientRect();
     const settled = () => enlarged.getAnimations().length === 0;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -149,7 +153,7 @@
     await until(() => Math.abs(bounds().left - fit.left) < 1 && Math.abs(bounds().width - fit.width) < 1
       && settled(), 'Fit did not reset zoom and pan');
     click('Close image');
-    if (viewer.isConnected || document.activeElement !== trigger) throw new Error('Did not return to slide');
+    await until(() => !viewer.isConnected && document.activeElement === trigger, 'Did not return to slide');
     await checkHash('#3?id=amp&p=2');
 
     // Wrap before the previous copy of the same slide has finished exiting.

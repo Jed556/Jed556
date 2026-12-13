@@ -248,6 +248,10 @@
   position: relative;
 }
 
+.modal-media[data-fit="contain"] .modal-image-trigger {
+  border-radius: 0;
+}
+
 .modal-media-iframe {
   width: 100%;
   height: 100%;
@@ -336,6 +340,10 @@
 
   .modal-media-inner {
     padding: 12px;
+  }
+
+  .modal-media[data-fit="contain"] .modal-media-inner {
+    padding: 12px 48px 28px;
   }
 
   .modal-nav-btn {
@@ -439,6 +447,10 @@
 
   .modal-media-inner {
     padding: 10px 14px;
+  }
+
+  .modal-media[data-fit="contain"] .modal-media-inner {
+    padding: 10px 42px 28px;
   }
 
   .modal-nav-btn {

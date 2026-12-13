@@ -303,7 +303,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
             </button>
           </div>
 
-          <div className={`modal-media${youtubeVideoId ? ' modal-youtube' : ''}${previews.length > 1 ? ' has-gallery' : ''}`}>
+          <div className={`modal-media${youtubeVideoId ? ' modal-youtube' : ''}${previews.length > 1 ? ' has-gallery' : ''}`} data-fit={project.previewFit}>
             {previews.length > 0 && (
               <AnimatePresence initial={false} custom={direction}>
                 <motion.div
