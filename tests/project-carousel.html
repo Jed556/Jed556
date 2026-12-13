@@ -139,12 +139,9 @@
     const viewer = fixture.querySelector('dialog[open]');
     const enlarged = viewer?.querySelector('img');
     if (enlarged?.getAttribute('src') !== second) throw new Error('Wrong image opened');
-    // The slide fade finishes before the translation. Keep the layer hint on
-    // both transform targets even when there is no active opacity animation.
-    for (const target of [trigger.closest('.modal-media-inner'), enlarged]) {
-      if (!getComputedStyle(target).willChange.includes('transform')) {
-        throw new Error('Missing transform layer hint on ' + target.className);
-      }
+    // The slide fade finishes before the translation.
+    if (!getComputedStyle(trigger.closest('.modal-media-inner')).willChange.includes('transform')) {
+      throw new Error('Missing carousel transform layer hint');
     }
     await checkHash('#3?id=amp&p=2&v');
     const bounds = () => enlarged.getBoundingClientRect();
@@ -224,6 +221,39 @@
     location.hash = '#3?id=amp&p=99';
     await checkHash('#3?id=amp&p=1');
     await until(() => visible(first), 'Invalid page did not return to the first slide');
+
+    // A partial zoom-out of Herald's tall catalog exposed stale strips at the
+    // previous image edges. Check the layout size as well as the visible bounds.
+    location.hash = '#3?id=herald&p=4&v';
+    const catalog = () => fixture.querySelector('dialog[open] img[src$="/catalog-mobile.png"]');
+    await until(() => catalog()?.complete && !catalog().getAnimations().length, 'Catalog did not open');
+    const phone = catalog();
+    const fitWidth = phone.getBoundingClientRect().width;
+    const wheelZoom = deltaY => phone.dispatchEvent(new WheelEvent('wheel', {
+      deltaY, clientX: innerWidth * 0.53, clientY: innerHeight * 0.46, bubbles: true, cancelable: true,
+    }));
+    const checkZoom = async scale => {
+      const expectedWidth = fitWidth * scale;
+      await until(() => Math.abs(phone.getBoundingClientRect().width - expectedWidth) < 1
+        && !phone.getAnimations().length, 'Catalog zoom did not settle');
+      if (Math.abs(phone.offsetWidth - expectedWidth) > 1) {
+        throw new Error('Viewer scaled a cached image instead of resizing it');
+      }
+    };
+    wheelZoom(-110);
+    await checkZoom(Math.exp(0.22));
+    wheelZoom(110);
+    await checkZoom(1);
+
+    // A free-spinning wheel can reach the 6x limit within one frame, then reverse.
+    for (let i = 0; i < 30; i++) wheelZoom(-110);
+    await until(() => phone.getBoundingClientRect().width > 3 * fitWidth, 'Catalog did not zoom in');
+    for (let i = 0; i < 7; i++) wheelZoom(110);
+    await checkZoom(6 * Math.exp(-7 * 0.22));
+    click('Close image');
+    await until(() => !phone.isConnected, 'Zoomed catalog did not close');
+    await checkHash('#3?id=herald&p=4');
+
     for (const id of ['thesisflow', 'quietrack']) {
       const slides = flatProjects.find(item => item.id === id).fullResPreviews;
       location.hash = '#3?id=' + id + '&p=' + slides.length;

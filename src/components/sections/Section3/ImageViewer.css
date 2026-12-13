@@ -1,11 +1,6 @@
 .modal-media-inner:has(> .modal-image-trigger) {
   container-type: size;
-}
-
-/* Keep moving images on their own layer even after the slide's fade ends.
-   Otherwise Chromium can leave single-pixel trails on the background. */
-.modal-media-inner:has(> .modal-image-trigger),
-.image-viewer-stage img {
+  /* Keep the slide layer through the end of the translation, past the fade. */
   will-change: transform;
 }
 
@@ -64,14 +59,25 @@
   padding: var(--edge);
 }
 
-.image-viewer-stage img {
+.image-viewer-fit {
   /* Fit beside the controls for tall images, or between the two rows for wide ones. */
   --beside: min(100cqw - 6 * var(--button-size) - 20px, 100cqh * var(--ratio));
   --between: min(100cqw, (100cqh - 2 * var(--button-size) - 20px) * var(--ratio));
   width: max(var(--beside), var(--between));
   aspect-ratio: var(--ratio);
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  pointer-events: none;
+}
+
+.image-viewer-fit img {
+  /* Repaint at the requested size instead of scaling a cached image layer. */
+  position: relative;
+  aspect-ratio: inherit;
   display: block;
   object-fit: contain;
+  pointer-events: auto;
 }
 
 .image-viewer-controls,
@@ -130,15 +136,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .image-viewer-stage img.smooth {
-    transition: transform 180ms ease-out;
+  .image-viewer-fit img.smooth {
+    transition: width 180ms ease-out, left 180ms ease-out, top 180ms ease-out;
   }
 
-  .image-viewer.closing {
-  pointer-events: none;
-}
-
-.image-viewer::backdrop {
+  .image-viewer::backdrop {
     animation: dim-image-backdrop 420ms ease-in-out;
   }
 

@@ -27,6 +27,7 @@ function limitPan(offset: number, size: number, viewport: number) {
 
 export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const fitFrame = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
@@ -44,7 +45,8 @@ export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProp
 
   // Keep the point under the wheel or pinch midpoint stationary as the scale changes.
   function zoom(factor: number, anchorX = 0, anchorY = 0, dx = 0, dy = 0) {
-    const { clientWidth: width, clientHeight: height } = image.current!;
+    // Always clamp against the unzoomed size, even midway through a transition.
+    const { width, height } = fitFrame.current!.getBoundingClientRect();
     const { clientWidth: viewportWidth, clientHeight: viewportHeight } = dialog.current!;
     setView(previous => {
       const scale = clamp(previous.scale * factor, MIN_SCALE, MAX_SCALE);
@@ -190,9 +192,7 @@ export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProp
     const current = photo.getBoundingClientRect();
     const destRadius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
     openingRef.current?.cancel();
-    photo.style.transition = 'none';
-    photo.style.transform = 'none';
-    const base = photo.getBoundingClientRect();
+    const base = fitFrame.current!.getBoundingClientRect();
     if (base.width === 0) {
       onClose(userInitiated);
       return;
@@ -278,19 +278,22 @@ export function ImageViewer({ open, origin, src, alt, onClose }: ImageViewerProp
           if (!moved.current && event.target === event.currentTarget) close(true);
         }}
       >
-        <img
-          ref={image}
-          data-cursor={grabbing ? 'grabbing' : 'grab'}
-          crossOrigin="anonymous"
-          src={src}
-          alt={alt}
-          draggable={false}
-          className={smooth ? 'smooth' : undefined}
-          style={{
-            '--ratio': ratio,
-            transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-          } as React.CSSProperties}
-        />
+        <div
+          ref={fitFrame}
+          className="image-viewer-fit"
+          style={{ '--ratio': ratio } as React.CSSProperties}
+        >
+          <img
+            ref={image}
+            data-cursor={grabbing ? 'grabbing' : 'grab'}
+            crossOrigin="anonymous"
+            src={src}
+            alt={alt}
+            draggable={false}
+            className={smooth ? 'smooth' : undefined}
+            style={{ width: `${view.scale * 100}%`, left: view.x, top: view.y }}
+          />
+        </div>
       </div>
       <button type="button" className="image-viewer-close" aria-label="Close image" onClick={() => close(true)}>
         <X />
