@@ -10,7 +10,7 @@ test('screenshot cards use the entire 16:10 frame even when height is limited', 
   assert.deepEqual(cardSize(1.6, 4, false), { width: 8, height: 4 });
 });
 
-for (const id of ['herald', 'agrikitph']) {
+for (const id of ['herald', 'agrikitph', 'thesisflow', 'quietrack']) {
   test(`${id} keeps desktop and phone viewports intact in both preview sizes`, async () => {
     const project = flatProjects.find(item => item.id === id);
     assert.equal(project.previewFit, 'contain');

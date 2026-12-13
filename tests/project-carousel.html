@@ -16,6 +16,7 @@
   import { useProjectNavigation } from '../src/hooks/useProjectNavigation.ts';
   import { scrollManager } from '../src/utils/ScrollManager.ts';
   import { ProjectModal } from '../src/components/sections/Section3/ProjectModal.tsx';
+  import { phoneStrip } from '../src/components/sections/Section3/projectCard.ts';
   import { CursorProvider } from '../src/context/CursorContext.tsx';
 
   const project = flatProjects.find(p => p.name === 'AMP: Auto MIDI Player');
@@ -57,6 +58,27 @@
     const ids = flatProjects.map(p => p.id);
     if (ids.some(id => !id) || new Set(ids).size !== ids.length) {
       throw new Error('Every project needs a unique link ID');
+    }
+
+    // A solid color per screen exposes even a one-pixel gap at the joins.
+    const strip = phoneStrip(['red', 'lime', 'blue'].map(color => {
+      const phone = document.createElement('canvas');
+      phone.width = 390;
+      phone.height = 844;
+      const ctx = phone.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, phone.width, phone.height);
+      return phone;
+    }));
+    if (Math.abs(strip.height - strip.width / 3 * 844 / 390) > 1) {
+      throw new Error('Phone strip changed the viewport proportions');
+    }
+    const row = strip.getContext('2d').getImageData(0, strip.height / 2, strip.width, 1).data;
+    for (let x = 0; x < strip.width; x++) {
+      const channel = Math.floor(3 * x / strip.width);
+      if (row[x * 4 + channel] !== 255 || row[x * 4 + 3] !== 255) {
+        throw new Error('Phone strip has a gap or misplaced screen at pixel ' + x);
+      }
     }
 
     // Section 3 loads these images as textures before opening the overlay.
@@ -195,9 +217,14 @@
     location.hash = '#3?id=amp&p=99';
     await checkHash('#3?id=amp&p=1');
     await until(() => visible(first), 'Invalid page did not return to the first slide');
-    location.hash = '#3?id=thesisflow&p=2';
-    await checkHash('#3?id=thesisflow');
-    await until(() => fixture.querySelector('.modal-title')?.textContent === 'ThesisFlow',
+    for (const id of ['thesisflow', 'quietrack']) {
+      const slides = flatProjects.find(item => item.id === id).fullResPreviews;
+      location.hash = '#3?id=' + id + '&p=' + slides.length;
+      await until(() => visible(slides.at(-1)), id + ' did not open its last mobile preview');
+    }
+    location.hash = '#3?id=apollo&p=2';
+    await checkHash('#3?id=apollo');
+    await until(() => fixture.querySelector('.modal-title')?.textContent === 'Apollø',
       'Single-page link did not open');
     location.hash = '#3?id=missing';
     await checkHash('#3');

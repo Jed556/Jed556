@@ -136,21 +136,19 @@ const makeSqueezeShader = (
       `#ifdef USE_MAP
         vec2 baseUv = ${isRounded ? 'vMyUv' : 'vUvLocal'};
         
-        vec2 uv1 = baseUv;
-        uv1.x += uSlideProgress;
-        
-        vec2 uv2 = baseUv;
-        uv2.x += (uSlideProgress - 1.0);
-        
-        vec4 c1 = texture2D(uTex1, getCoverUv(uv1, uAspect, uTexAspect1));
-        vec4 c2 = texture2D(uTex2, getCoverUv(uv2, uAspect, uTexAspect2));
-        
-        vec4 sampledDiffuseColor;
-        if (baseUv.x > 1.01 - uSlideProgress) {
-            sampledDiffuseColor = c2;
+        vec2 uv1 = baseUv + vec2(uSlideProgress, 0.0);
+        vec2 uv2 = uv1 - vec2(1.0, 0.0);
+        bool outgoing = uv1.x > 1.01;
+        if (uContain) {
+          // Measure each slide from its own edge as the card changes width.
+          uv1.x = baseUv.x * uAspect / uTexAspect1 + uSlideProgress;
+          uv2.x = (baseUv.x - 1.0) * uAspect / uTexAspect2 + uSlideProgress;
+          outgoing = uv1.x > 1.0;
         } else {
-            sampledDiffuseColor = c1;
+          uv1 = getCoverUv(uv1, uAspect, uTexAspect1);
+          uv2 = getCoverUv(uv2, uAspect, uTexAspect2);
         }
+        vec4 sampledDiffuseColor = outgoing ? texture2D(uTex2, uv2) : texture2D(uTex1, uv1);
         
         #ifdef DECODE_VIDEO_TEXTURE
           sampledDiffuseColor = vec4( mix( pow( sampledDiffuseColor.rgb * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ), sampledDiffuseColor.rgb * 0.0773993808, vec3( lessThanEqual( sampledDiffuseColor.rgb, vec3( 0.04045 ) ) ) ), sampledDiffuseColor.w );
@@ -546,7 +544,8 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
 
       group.visible = cardOpacity > 0.001;
       if (!group.visible) return;
-      const { width, height } = cards[index];
+      const { width: baseWidth, height } = cards[index];
+      let width = baseWidth;
 
       // Handle Slideshow Logic per material
       const mat = frameMatsRef.current[index];
@@ -580,14 +579,22 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             shader.uniforms.uTex1.value = projTextures[slideIdx] || null;
             shader.uniforms.uTex2.value = projTextures[nextSlideIdx] || null;
             
+            const progress = THREE.MathUtils.smootherstep(slideshowProgress.current[index], 0, 1);
+            const incomingAspect = projAspects[slideIdx] || baseWidth / height;
+            const outgoingAspect = projAspects[nextSlideIdx] || baseWidth / height;
+            const contain = item.previewFit === 'contain';
+            if (contain) {
+              // Keep the height and scroll position fixed while fitting the visible slides.
+              width = height * THREE.MathUtils.lerp(incomingAspect, outgoingAspect, progress);
+              const mesh = cardMeshesRef.current[index];
+              if (mesh) mesh.scale.x = width / baseWidth;
+            }
             shader.uniforms.uAspect.value = width / height;
-            shader.uniforms.uContain.value = item.previewFit === 'contain';
+            shader.uniforms.uContain.value = contain;
             shader.uniforms.uSize.value.set(width, height);
-            shader.uniforms.uTexAspect1.value = projAspects[slideIdx] || 1.0;
-            shader.uniforms.uTexAspect2.value = projAspects[nextSlideIdx] || 1.0;
-            
-            // Ease the slide position without changing the half-second countdown.
-            shader.uniforms.uSlideProgress.value = THREE.MathUtils.smootherstep(slideshowProgress.current[index], 0, 1);
+            shader.uniforms.uTexAspect1.value = incomingAspect;
+            shader.uniforms.uTexAspect2.value = outgoingAspect;
+            shader.uniforms.uSlideProgress.value = progress;
          }
       }
 

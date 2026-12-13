@@ -36,7 +36,7 @@ Available npm scripts are declared in `package.json` (`dev`, `build`, `preview`,
 
 ## Sharing a project
 
-Open a project in Section 3 and copy the address bar URL. A link ending in `#3?id=amp&p=2` opens Auto MIDI Player on its second slide. Missing or invalid page numbers open the first slide. Single-page projects use just the ID, as in `#3?id=thesisflow`.
+Open a project in Section 3 and copy the address bar URL. A link ending in `#3?id=amp&p=2` opens Auto MIDI Player on its second slide. Missing or invalid page numbers open the first slide. Single-page projects use just the ID, as in `#3?id=apollo`.
 
 Give each new project a unique, stable `id` in `src/data/projects.ts` so links survive renaming and reordering.
 

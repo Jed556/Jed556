@@ -57,8 +57,11 @@ export const portfolioProjects: ProjectGroup[] = [
         id: "thesisflow",
         name: "ThesisFlow",
         description: "Best Research Paper Award. An NLP and TF-IDF Enabled Web-based Research Management System with Adviser Recommendation. A centralized research management system for the Colegio de San Juan de Letran Calamba’s Student Research Unit (SRU), featuring centralized thesis submissions, progress tracking, and adviser matching, among other workflow tools that reduced manual coordination.",
-        fullResPreviews: ["/projects/thesisflow.png"],
-        previews: ["/projects/thesisflow-webgl.webp"],
+        previewFit: "contain",
+        ...screenshots("thesisflow", [
+          "workflow", "proposals", "advisers", "workspace", "calendar",
+          ["workflow-mobile", "proposals-mobile", "advisers-mobile"],
+        ]),
         date: "January 2026",
         skills: ["React", "TypeScript", "Node.js", "VS Code"],
         link: "https://github.com/Jed556/ThesisFlow"
@@ -110,8 +113,11 @@ export const portfolioProjects: ProjectGroup[] = [
         id: "quietrack",
         name: "QuieTrack",
         description: "Practical Project Requirement Prototype. An IoT-based noise monitoring system using ESP32 with online local web configuration dashboard, a LMV358-based Sound Sensor to track noise levels, and an OLED display for on-device visualization. The web dashboard is integrated with Firebase to display live noise data and historical trends for remote monitoring.",
-        fullResPreviews: ["/projects/quietrack.png"],
-        previews: ["/projects/quietrack-webgl.webp"],
+        previewFit: "contain",
+        ...screenshots("quietrack", [
+          "dashboard", "settings", "noise-alert", "sign-in",
+          ["dashboard-mobile", "sign-in-mobile", "sign-up-mobile"],
+        ]),
         date: "23.12.2025",
         skills: ["React", "Firebase", "Arduino IDE", "VS Code", "ESP32"],
         link: "https://github.com/Jed556/QuieTrack"
