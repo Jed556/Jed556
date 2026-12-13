@@ -4,6 +4,7 @@ export interface Project {
   description: string;
   previews?: string[];
   fullResPreviews?: string[];
+  cardSlides?: (string | string[])[];
   previewFit?: "cover" | "contain";
   date?: string;
   skills?: string[] | string[][];
@@ -16,10 +17,14 @@ export interface ProjectGroup {
   projects: Project[];
 }
 
-function screenshots(folder: string, slides: string[]) {
+function screenshots(folder: string, slides: (string | string[])[]) {
+  // Group phone views on the wide card, but keep each one zoomable in the gallery.
+  const thumbnail = (slide: string) => `/projects/${folder}/${slide}-webgl.webp`;
+  const cardSlides = slides.map(slide => Array.isArray(slide) ? slide.map(thumbnail) : thumbnail(slide));
   return {
-    fullResPreviews: slides.map(slide => `/projects/${folder}/${slide}.png`),
-    previews: slides.map(slide => `/projects/${folder}/${slide}-webgl.webp`),
+    fullResPreviews: slides.flat().map(slide => `/projects/${folder}/${slide}.png`),
+    previews: cardSlides.flat(),
+    cardSlides,
   };
 }
 
@@ -34,7 +39,7 @@ export const portfolioProjects: ProjectGroup[] = [
         previewFit: "contain",
         ...screenshots("herald", [
           "home", "catalog", "product",
-          "catalog-mobile", "product-mobile", "wishlist-mobile",
+          ["catalog-mobile", "product-mobile", "wishlist-mobile"],
         ]),
         date: "September 2026",
         skills: ["React", "JavaScript", "Tailwind CSS"]
@@ -96,7 +101,7 @@ export const portfolioProjects: ProjectGroup[] = [
         previewFit: "contain",
         ...screenshots("agrikitph", [
           "dashboard", "charts", "devices",
-          "dashboard-mobile", "charts-mobile", "devices-mobile",
+          ["dashboard-mobile", "charts-mobile", "devices-mobile"],
         ]),
         date: "December 2026",
         skills: ["ESP32", "IoT", "C++", "React", "JavaScript", "Firebase"]

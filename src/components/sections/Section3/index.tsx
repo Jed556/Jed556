@@ -3,9 +3,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { scrollManager } from '../../../utils/ScrollManager';
 import { Text } from '@react-three/drei';
-import { flatProjects, MAX_SCROLL } from '../../../data/projects';
+import { flatProjects } from '../../../data/projects';
 import { DEBUG_GUIDES } from '../../../utils/debug';
 import { GlassObjects } from './GlassObjects';
+import { CARD_WIDTH, cardSize, phoneStrip } from './projectCard';
 import { formatDate } from '../../../utils/dateFormatter';
 
 // --- Global Preload ---
@@ -21,11 +22,6 @@ flatProjects.forEach((item) => {
   });
 });
 // ----------------------
-
-// Card layout
-const CARD_WIDTH = 8.0;
-const SCREENSHOT_CAPTION_HEIGHT = 1.45;
-const Y_SEGMENTS = 32;
 
 // Squeeze effect
 const MAX_SQUEEZE = 0.07;
@@ -120,21 +116,6 @@ const makeSqueezeShader = (
          }
          return newUv + 0.5;
        }
-
-       vec4 samplePreview(sampler2D slide, vec2 uv, float aspect) {
-         if (!uContain) return texture2D(slide, getCoverUv(uv, uAspect, aspect));
-
-         // Fit each viewport above the caption, including during a desktop/phone transition.
-         float caption = min(${SCREENSHOT_CAPTION_HEIGHT.toFixed(2)}, uSize.y * 0.4);
-         vec2 area = uSize - vec2(0.4, caption + 0.2);
-         vec2 size = vec2(aspect, 1.0) * min(area.x / aspect, area.y);
-         vec2 pos = (uv - 0.5) * uSize - vec2(0.0, (caption - 0.2) * 0.5);
-         vec2 coords = pos / size + 0.5;
-         if (any(lessThan(coords, vec2(0.0))) || any(greaterThan(coords, vec2(1.0)))) {
-           return vec4(0.016, 0.016, 0.019, 1.0);
-         }
-         return texture2D(slide, coords);
-       }
       `
     );
 
@@ -161,8 +142,8 @@ const makeSqueezeShader = (
         vec2 uv2 = baseUv;
         uv2.x += (uSlideProgress - 1.0);
         
-        vec4 c1 = samplePreview(uTex1, uv1, uTexAspect1);
-        vec4 c2 = samplePreview(uTex2, uv2, uTexAspect2);
+        vec4 c1 = texture2D(uTex1, getCoverUv(uv1, uAspect, uTexAspect1));
+        vec4 c2 = texture2D(uTex2, getCoverUv(uv2, uAspect, uTexAspect2));
         
         vec4 sampledDiffuseColor;
         if (baseUv.x > 1.01 - uSlideProgress) {
@@ -179,7 +160,13 @@ const makeSqueezeShader = (
         float gradientHeight = 0.5 + (1.0 - baseUv.x) * 0.35; // Left higher than right
         float gradientAlpha = 1.0 - smoothstep(0.0, gradientHeight, baseUv.y);
         gradientAlpha = pow(gradientAlpha, 1.2); // Smoother falloff
-        if (!uContain) sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, vec3(0.0), gradientAlpha * 0.95);
+        sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, vec3(0.0), gradientAlpha * 0.95);
+        if (uContain) {
+          // Keep the caption legible over light dashboards and storefronts.
+          float captionShade = (1.0 - smoothstep(0.1, 0.42, baseUv.y))
+                             * (1.0 - smoothstep(0.2, 0.6, baseUv.x));
+          sampledDiffuseColor.rgb *= 1.0 - 0.92 * captionShade;
+        }
         
         diffuseColor *= sampledDiffuseColor;
       #endif`
@@ -222,11 +209,10 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
   const [textures, setTextures] = useState<(THREE.Texture | null)[][]>(flatProjects.map(() => []));
   const [textureAspects, setTextureAspects] = useState<number[][]>(flatProjects.map(() => []));
   
-  const cardHeights = useMemo(() => {
+  const cards = useMemo(() => {
     return flatProjects.map((project, index) => {
       const aspect = textureAspects[index]?.[0] || (CARD_WIDTH / maxCardHeight);
-      const caption = project.previewFit === 'contain' ? SCREENSHOT_CAPTION_HEIGHT : 0;
-      return Math.min(CARD_WIDTH / aspect + caption, maxCardHeight);
+      return cardSize(aspect, maxCardHeight, project.previewFit === 'contain');
     });
   }, [textureAspects, maxCardHeight]);
 
@@ -235,7 +221,6 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
     const videos: HTMLVideoElement[] = [];
 
     const newTextures: (THREE.Texture | null)[][] = flatProjects.map(() => []);
-    const newAspects: number[][] = flatProjects.map(() => []);
 
     const textureUploadQueue: THREE.Texture[] = [];
     let isQueueProcessing = false;
@@ -250,7 +235,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
       if (texture && gl) {
         try {
           gl.initTexture(texture);
-        } catch (e) {}
+        } catch {}
       }
 
       // Schedule next texture upload
@@ -278,12 +263,13 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
     };
 
     flatProjects.forEach((item, index) => {
-      item.previews?.forEach((previewStr, pIdx) => {
-        const isVideo = previewStr.match(/\.(mp4|webm|ogg)$/i);
+      const slides = item.cardSlides ?? item.previews;
+      slides?.forEach((slide, pIdx) => {
+        const isVideo = typeof slide === 'string' && slide.match(/\.(mp4|webm|ogg)$/i);
         
         if (isVideo) {
           const video = document.createElement('video');
-          video.src = previewStr;
+          video.src = slide;
           video.crossOrigin = 'Anonymous';
           video.loop = true;
           video.muted = true;
@@ -307,7 +293,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
           texture.colorSpace = THREE.SRGBColorSpace;
           newTextures[index][pIdx] = texture;
         } else {
-          loader.load(previewStr, (texture) => {
+          const onLoad = (texture: THREE.Texture) => {
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.generateMipmaps = false;
             texture.minFilter = THREE.LinearFilter;
@@ -339,7 +325,16 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
               next[index] = arr;
               return next;
             });
-          });
+          };
+
+          if (Array.isArray(slide)) {
+            const images = new THREE.ImageLoader();
+            Promise.all(slide.map(src => images.loadAsync(src)))
+              .then(phones => onLoad(new THREE.CanvasTexture(phoneStrip(phones))))
+              .catch(error => console.error('Could not load phone previews', error));
+          } else {
+            loader.load(slide, onLoad);
+          }
         }
       });
     });
@@ -353,15 +348,15 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
         v.load();
       });
     };
-  }, []);
+  }, [gl]);
 
   // Dynamic Layout Calculation
   const layoutCenters = useMemo(() => {
     const centers = [0];
     let currentCenter = 0;
     for (let i = 1; i < flatProjects.length; i++) {
-      const prevH = cardHeights[i-1];
-      const currH = cardHeights[i];
+      const prevH = cards[i-1].height;
+      const currH = cards[i].height;
       const isGroupBreak = flatProjects[i].isFirstInGroup;
       
       const gap = isGroupBreak ? GAP_SPACING * 3 : GAP_SPACING;
@@ -371,7 +366,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
       centers.push(currentCenter);
     }
     return centers;
-  }, [cardHeights]);
+  }, [cards]);
 
   useEffect(() => {
      if (layoutCenters.length > 0) {
@@ -551,6 +546,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
 
       group.visible = cardOpacity > 0.001;
       if (!group.visible) return;
+      const { width, height } = cards[index];
 
       // Handle Slideshow Logic per material
       const mat = frameMatsRef.current[index];
@@ -584,9 +580,9 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             shader.uniforms.uTex1.value = projTextures[slideIdx] || null;
             shader.uniforms.uTex2.value = projTextures[nextSlideIdx] || null;
             
-            shader.uniforms.uAspect.value = CARD_WIDTH / cardHeights[index];
-            shader.uniforms.uContain.value = flatProjects[index].previewFit === 'contain';
-            shader.uniforms.uSize.value.set(CARD_WIDTH, cardHeights[index]);
+            shader.uniforms.uAspect.value = width / height;
+            shader.uniforms.uContain.value = item.previewFit === 'contain';
+            shader.uniforms.uSize.value.set(width, height);
             shader.uniforms.uTexAspect1.value = projAspects[slideIdx] || 1.0;
             shader.uniforms.uTexAspect2.value = projAspects[nextSlideIdx] || 1.0;
             
@@ -596,7 +592,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
       }
 
       const text = textsRef.current[index];
-      const bottomY = -cardHeights[index] / 2;
+      const bottomY = -height / 2;
       const titleLocalY = bottomY + 0.8;
       const dateLocalY = bottomY + (/[gjpqy,;Q]/.test(flatProjects[index].name.substring(0, 8)) ? 0.65 : 0.75);
 
@@ -608,7 +604,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
         const squeezeMask = sq * sq;
         const squeezeScale = 1.0 - globalSqueezeUniform.value * squeezeMask;
         text.scale.x = squeezeScale;
-        text.position.x = (-CARD_WIDTH / 2 + 0.6) * squeezeScale;
+        text.position.x = (-width / 2 + 0.6) * squeezeScale;
       }
       
       const dateText = dateTextsRef.current[index];
@@ -620,7 +616,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
         const squeezeMask = sq * sq;
         const squeezeScale = 1.0 - globalSqueezeUniform.value * squeezeMask;
         dateText.scale.x = squeezeScale;
-        dateText.position.x = (-CARD_WIDTH / 2 + 0.6) * squeezeScale;
+        dateText.position.x = (-width / 2 + 0.6) * squeezeScale;
       }
     });
     
@@ -713,7 +709,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
                 window.dispatchEvent(new CustomEvent('cursor-target-change', { detail: 'default' }));
               }}
             >
-              <planeGeometry args={[CARD_WIDTH, cardHeights[i], 1, 16]} />
+              <planeGeometry args={[cards[i].width, cards[i].height, 1, 16]} />
               <meshBasicMaterial
                 ref={el => frameMatsRef.current[i] = el as any}
                 color={0xffffff}
@@ -724,7 +720,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
                 opacity={0}
                 customProgramCacheKey={() => 'rounded-project-preview'}
                 onBeforeCompile={(shader) => {
-                  makeSqueezeShader(globalSqueezeUniform, cardYUniforms[i], pinchHeightUniform, pinchPowerUniform, 0, 0, true, CARD_WIDTH, cardHeights[i], 0.4)(shader);
+                  makeSqueezeShader(globalSqueezeUniform, cardYUniforms[i], pinchHeightUniform, pinchPowerUniform, 0, 0, true, cards[i].width, cards[i].height, 0.4)(shader);
                   if (frameMatsRef.current[i]) {
                     (frameMatsRef.current[i] as any).userData.shader = shader;
                   }
@@ -735,7 +731,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             <Text
               ref={el => textsRef.current[i] = el}
               raycast={() => null}
-              position={[-CARD_WIDTH / 2 + 0.6, -cardHeights[i] / 2 + 0.8, 1.0]}
+              position={[-cards[i].width / 2 + 0.6, -cards[i].height / 2 + 0.8, 1.0]}
               renderOrder={10}
               material-depthTest={false}
               fontSize={0.4}
@@ -744,7 +740,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
               anchorX="left"
               anchorY="bottom-baseline"
               textAlign="left"
-              maxWidth={CARD_WIDTH - 1.2}
+              maxWidth={cards[i].width - 1.2}
               letterSpacing={0.02}
             >
               {item.name}
@@ -753,7 +749,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             <Text
               ref={el => dateTextsRef.current[i] = el}
               raycast={() => null}
-              position={[-CARD_WIDTH / 2 + 0.6, -cardHeights[i] / 2 + (/[gjpqy,;Q]/.test(item.name.substring(0, 8)) ? 0.65 : 0.75), 1.0]}
+              position={[-cards[i].width / 2 + 0.6, -cards[i].height / 2 + (/[gjpqy,;Q]/.test(item.name.substring(0, 8)) ? 0.65 : 0.75), 1.0]}
               renderOrder={10}
               material-depthTest={false}
               fontSize={0.18}
@@ -762,7 +758,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
               anchorX="left"
               anchorY="top"
               textAlign="left"
-              maxWidth={CARD_WIDTH - 1.2}
+              maxWidth={cards[i].width - 1.2}
               letterSpacing={0.05}
             >
               {formatDate(item.date)}
