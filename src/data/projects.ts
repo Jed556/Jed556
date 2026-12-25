@@ -75,9 +75,15 @@ export const portfolioProjects: ProjectGroup[] = [
         id: "amp",
         name: "AMP: Auto MIDI Player",
         description: "Hobby Project. Auto MIDI Player plays MIDI and Guitar Pro files on virtual instruments in Genshin Impact, Roblox, Heartopia, and other games. Players can preview songs, select tracks, and adjust the key and tempo before playing in-game. The current desktop app uses Rust and Tauri with a Svelte and TypeScript interface. The legacy Windows version was built with C# and WPF on .NET.",
-        ...screenshots("amp", [
-          "studio", "discover", "instrument", "guitar-chords", "playlist", "sheet",
-        ]),
+        previews: [
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/song-settings.gif",
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/listen-mode.gif",
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/midi-input.gif",
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/tracks-studio-sheet.gif",
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/library-playlists-queue.gif",
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/desktop.gif",
+          "https://raw.githubusercontent.com/Jed556/AutoMidiPlayer/pages/docs/readme/discover.gif",
+        ],
         date: "January 2026",
         skills: ["Rust", "Tauri", "Svelte", "TypeScript", "SQLite", "Vite"],
         link: "https://github.com/Jed556/AutoMidiPlayer"

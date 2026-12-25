@@ -8,6 +8,12 @@ import { DEBUG_GUIDES } from '../../../utils/debug';
 import { GlassObjects } from './GlassObjects';
 import { CARD_WIDTH, cardSize, phoneStrip } from './projectCard';
 import { formatDate } from '../../../utils/dateFormatter';
+import { isGif, loadGifTexture, type AnimatedGifHandle } from './gifTexture';
+
+// Keeps #define USE_MAP compiled on card materials before async remote GIFs arrive.
+const PLACEHOLDER_TEXTURE = new THREE.DataTexture(new Uint8Array([25, 25, 27, 255]), 1, 1);
+PLACEHOLDER_TEXTURE.colorSpace = THREE.SRGBColorSpace;
+PLACEHOLDER_TEXTURE.needsUpdate = true;
 
 // --- Global Preload ---
 // Preloading at the module level ensures THREE.DefaultLoadingManager
@@ -16,7 +22,7 @@ import { formatDate } from '../../../utils/dateFormatter';
 const globalTextureLoader = new THREE.TextureLoader();
 flatProjects.forEach((item) => {
   item.previews?.forEach((previewStr) => {
-    if (!previewStr.match(/\.(mp4|webm|ogg)$/i)) {
+    if (!previewStr.match(/\.(mp4|webm|ogg)$/i) && !isGif(previewStr)) {
       globalTextureLoader.load(previewStr);
     }
   });
@@ -46,8 +52,8 @@ const makeSqueezeShader = (
     shader.uniforms.uPinchPower = pinchPowerUniform;
 
     shader.uniforms.uSlideProgress = { value: 0.0 };
-    shader.uniforms.uTex1 = { value: null };
-    shader.uniforms.uTex2 = { value: null };
+    shader.uniforms.uTex1 = { value: PLACEHOLDER_TEXTURE };
+    shader.uniforms.uTex2 = { value: PLACEHOLDER_TEXTURE };
     
     // Default aspect to 1.0, updated via uniforms dynamically if needed
     shader.uniforms.uAspect = { value: width / height };
@@ -206,6 +212,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
 
   const [textures, setTextures] = useState<(THREE.Texture | null)[][]>(flatProjects.map(() => []));
   const [textureAspects, setTextureAspects] = useState<number[][]>(flatProjects.map(() => []));
+  const gifHandlesRef = useRef<(AnimatedGifHandle | undefined)[][]>(flatProjects.map(() => []));
   
   const cards = useMemo(() => {
     return flatProjects.map((project, index) => {
@@ -216,8 +223,10 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
 
   useEffect(() => {
     const loader = new THREE.TextureLoader();
+    const abortController = new AbortController();
     const videos: HTMLVideoElement[] = [];
 
+    gifHandlesRef.current = flatProjects.map(() => []);
     const newTextures: (THREE.Texture | null)[][] = flatProjects.map(() => []);
 
     const textureUploadQueue: THREE.Texture[] = [];
@@ -260,8 +269,78 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
       }
     };
 
+    const commitSlideTexture = (index: number, pIdx: number, texture: THREE.Texture, aspect?: number) => {
+      // Proactively upload to GPU to prevent stuttering during slideshow transitions
+      // Enqueue it to be processed during idle time to avoid freezing main thread
+      enqueueTexture(texture);
+
+      if (aspect && Number.isFinite(aspect) && aspect > 0) {
+        setTextureAspects(prev => {
+          const next = [...prev];
+          const arr = [...(next[index] || [])];
+          arr[pIdx] = aspect;
+          next[index] = arr;
+          return next;
+        });
+      }
+
+      setTextures(prev => {
+        const next = [...prev];
+        const arr = [...(next[index] || [])];
+        arr[pIdx] = texture;
+        next[index] = arr;
+        return next;
+      });
+    };
+
     flatProjects.forEach((item, index) => {
       const slides = item.cardSlides ?? item.previews;
+      if (slides?.some(slide => typeof slide === 'string' && isGif(slide))) {
+        const isolatedLoader = new THREE.TextureLoader(new THREE.LoadingManager());
+        void (async () => {
+          for (let pIdx = 0; pIdx < slides.length; pIdx++) {
+            if (abortController.signal.aborted) return;
+            const slide = slides[pIdx];
+            if (typeof slide === 'string' && isGif(slide)) {
+              try {
+                const { texture, aspect, handle } = await loadGifTexture(slide, abortController.signal);
+                if (abortController.signal.aborted) {
+                  if (handle) handle.dispose();
+                  else texture.dispose();
+                  return;
+                }
+                gifHandlesRef.current[index][pIdx] = handle;
+                commitSlideTexture(index, pIdx, texture, aspect);
+              } catch (err) {
+                if (!abortController.signal.aborted) {
+                  console.error('Could not load GIF preview', err);
+                }
+              }
+            } else if (typeof slide === 'string') {
+              try {
+                const texture = await isolatedLoader.loadAsync(slide);
+                if (abortController.signal.aborted) {
+                  texture.dispose();
+                  return;
+                }
+                texture.colorSpace = THREE.SRGBColorSpace;
+                texture.generateMipmaps = false;
+                texture.minFilter = THREE.LinearFilter;
+                texture.magFilter = THREE.LinearFilter;
+                const img = texture.image as { width?: number; height?: number } | undefined;
+                const aspect = img?.width && img?.height ? img.width / img.height : undefined;
+                commitSlideTexture(index, pIdx, texture, aspect);
+              } catch (err) {
+                if (!abortController.signal.aborted) {
+                  console.error('Could not load preview', err);
+                }
+              }
+            }
+          }
+        })();
+        return;
+      }
+
       slides?.forEach((slide, pIdx) => {
         const isVideo = typeof slide === 'string' && slide.match(/\.(mp4|webm|ogg)$/i);
         
@@ -297,32 +376,9 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
             texture.minFilter = THREE.LinearFilter;
             texture.magFilter = THREE.LinearFilter;
             
-            // Proactively upload to GPU to prevent stuttering during slideshow transitions
-            // Enqueue it to be processed during idle time to avoid freezing main thread
-            enqueueTexture(texture);
-            
-            if (texture.image) {
-              const w = (texture.image as any).width || (texture.image as any).videoWidth;
-              const h = (texture.image as any).height || (texture.image as any).videoHeight;
-              if (w && h) {
-                const aspect = w / h;
-                setTextureAspects(prev => {
-                  const next = [...prev];
-                  const arr = [...(next[index] || [])];
-                  arr[pIdx] = aspect;
-                  next[index] = arr;
-                  return next;
-                });
-              }
-            }
-
-            setTextures(prev => {
-              const next = [...prev];
-              const arr = [...(next[index] || [])];
-              arr[pIdx] = texture;
-              next[index] = arr;
-              return next;
-            });
+            const w = texture.image ? ((texture.image as any).width || (texture.image as any).videoWidth) : 0;
+            const h = texture.image ? ((texture.image as any).height || (texture.image as any).videoHeight) : 0;
+            commitSlideTexture(index, pIdx, texture, w && h ? w / h : undefined);
           };
 
           if (Array.isArray(slide)) {
@@ -340,6 +396,8 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
     setTextures(newTextures);
 
     return () => {
+      abortController.abort();
+      gifHandlesRef.current.forEach(list => list?.forEach(h => h?.dispose()));
       videos.forEach(v => {
         v.pause();
         v.removeAttribute('src');
@@ -556,10 +614,14 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
          const shader = mat.userData?.shader;
          const projTextures = textures[index] || [];
          const projAspects = textureAspects[index] || [];
-         const numSlides = projTextures.length;
+         let numSlides = 0;
+         while (numSlides < projTextures.length && projTextures[numSlides]) {
+            numSlides++;
+         }
          
          if (shader && numSlides > 0) {
-            let slideIdx = activeSlideIndices.current[index];
+            let slideIdx = activeSlideIndices.current[index] % numSlides;
+            activeSlideIndices.current[index] = slideIdx;
             
             if (numSlides > 1) {
                if (galleryTime.current - lastSlideTimes.current[index] > 4.0) {
@@ -576,8 +638,13 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
                slideshowProgress.current[index] = Math.max(0, slideshowProgress.current[index] - dt * 2.0);
             }
             
-            shader.uniforms.uTex1.value = projTextures[slideIdx] || null;
-            shader.uniforms.uTex2.value = projTextures[nextSlideIdx] || null;
+            shader.uniforms.uTex1.value = projTextures[slideIdx] || PLACEHOLDER_TEXTURE;
+            shader.uniforms.uTex2.value = projTextures[nextSlideIdx] || PLACEHOLDER_TEXTURE;
+
+            gifHandlesRef.current[index]?.[slideIdx]?.update(dt);
+            if (slideshowProgress.current[index] > 0 && nextSlideIdx !== slideIdx) {
+               gifHandlesRef.current[index]?.[nextSlideIdx]?.update(dt);
+            }
             
             const progress = THREE.MathUtils.smootherstep(slideshowProgress.current[index], 0, 1);
             const incomingAspect = projAspects[slideIdx] || baseWidth / height;
@@ -720,7 +787,7 @@ export const Section3: React.FC<Section3Props> = ({ projectOpen, onOpenProject }
               <meshBasicMaterial
                 ref={el => frameMatsRef.current[i] = el as any}
                 color={0xffffff}
-                map={textures[i]?.[0] || null} // placeholder to trigger USE_MAP
+                map={textures[i]?.[0] || PLACEHOLDER_TEXTURE}
                 transparent
                 depthWrite={false}
                 toneMapped={false}

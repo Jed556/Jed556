@@ -48,8 +48,8 @@ async function run() {
   // We want to add fullResPreviews: [...] right above it, and modify the previews to use -webgl.webp
   
   content = content.replace(/previews:\s*\[(.*?)\]/g, (match, arrayContent) => {
-    // If it's a youtube link or mp4, skip
-    if (arrayContent.includes('youtube') || arrayContent.includes('.mp4')) {
+    // If it's a youtube link, mp4, gif, or external URL, skip
+    if (arrayContent.includes('youtube') || arrayContent.includes('.mp4') || arrayContent.includes('.gif') || arrayContent.includes('http')) {
       return match;
     }
     

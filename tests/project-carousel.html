@@ -19,7 +19,7 @@
   import { phoneStrip } from '../src/components/sections/Section3/projectCard.ts';
   import { CursorProvider } from '../src/context/CursorContext.tsx';
 
-  const project = flatProjects.find(p => p.name === 'AMP: Auto MIDI Player');
+  const project = flatProjects.find(p => p.name === 'USB Productions');
   const [first, second, third] = project.fullResPreviews;
   const last = project.fullResPreviews.at(-1);
   const count = project.fullResPreviews.length;
@@ -96,33 +96,33 @@
       await decode.call(this);
       if (src === second) await delayed;
     };
-    location.hash = '#3?id=amp';
+    location.hash = '#3?id=usb';
     await until(() => scrollManager.currentSection === 2, 'Section 3 did not open');
     flushSync(() => root.render(createElement(StrictMode, null, createElement(CursorProvider, null, createElement(Gallery)))));
-    await checkHash('#3?id=amp&p=1');
+    await checkHash('#3?id=usb&p=1');
     await until(() => visible(first), 'First slide did not appear');
     await until(() => started.has(second) && started.has(last), 'Both neighbors should preload');
     if (started.has(third)) throw new Error('Unrelated slides should not preload');
 
     click('Next preview');
-    await checkHash('#3?id=amp&p=2');
+    await checkHash('#3?id=usb&p=2');
     await until(() => !visible(first), 'First slide did not exit');
     const preview = imageFor(project.previews[1]);
     if (!preview?.checkVisibility() || !preview.complete || !preview.naturalWidth || visible(second)) {
       throw new Error('Exposed an incomplete slide');
     }
     click('Previous preview');
-    await checkHash('#3?id=amp&p=1');
+    await checkHash('#3?id=usb&p=1');
     await until(() => visible(first) && !visible(project.previews[1]), 'Could not go back during decode');
     release();
     await new Promise(requestAnimationFrame);
     if (!visible(first) || visible(second)) throw new Error('Late decode replaced the current slide');
     click('Show preview ' + count);
-    await checkHash('#3?id=amp&p=' + count);
+    await checkHash('#3?id=usb&p=' + count);
     click('Next preview');
-    await checkHash('#3?id=amp&p=1');
+    await checkHash('#3?id=usb&p=1');
     click('Show preview 2');
-    await checkHash('#3?id=amp&p=2');
+    await checkHash('#3?id=usb&p=2');
     await until(() => visible(second) && !visible(project.previews[1]), 'Full image did not replace preview');
 
     // Opening the image adds a viewer flag while keeping the project and slide.
@@ -143,7 +143,7 @@
     if (!getComputedStyle(trigger.closest('.modal-media-inner')).willChange.includes('transform')) {
       throw new Error('Missing carousel transform layer hint');
     }
-    await checkHash('#3?id=amp&p=2&v');
+    await checkHash('#3?id=usb&p=2&v');
     const bounds = () => enlarged.getBoundingClientRect();
     const settled = () => enlarged.getAnimations().length === 0;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -180,7 +180,7 @@
       && settled(), 'Fit did not reset zoom and pan');
     click('Close image');
     await until(() => !viewer.isConnected && document.activeElement === trigger, 'Did not return to slide');
-    await checkHash('#3?id=amp&p=2');
+    await checkHash('#3?id=usb&p=2');
 
     // Wrap before the previous copy of the same slide has finished exiting.
     const pair = flatProjects.find(p => p.name === 'SERVE');
@@ -214,12 +214,12 @@
         return Math.abs(distance) < 0.1 && fixture.querySelectorAll('.modal-media-inner').length === 1;
       }, 'Carousel did not settle at the center');
     }
-    location.hash = '#3?id=amp&p=3';
+    location.hash = '#3?id=usb&p=3';
     await until(() => visible(third), 'Link did not open the requested page');
     scrollManager.dispatchEvent(new Event('scrollUpdate'));
-    await checkHash('#3?id=amp&p=3');
-    location.hash = '#3?id=amp&p=99';
-    await checkHash('#3?id=amp&p=1');
+    await checkHash('#3?id=usb&p=3');
+    location.hash = '#3?id=usb&p=99';
+    await checkHash('#3?id=usb&p=1');
     await until(() => visible(first), 'Invalid page did not return to the first slide');
 
     // A partial zoom-out of Herald's tall catalog exposed stale strips at the

@@ -36,6 +36,7 @@ interface SlideImageProps {
 function SlideImage({ src, preview, alt, covered, imageOpen, onImageOpenChange }: SlideImageProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const image = useRef<HTMLImageElement>(null);
+  const decodeFailed = useRef(false);
   const [previewRatio, setPreviewRatio] = useState<number>();
   const [fullRatio, setFullRatio] = useState<number>();
   const ratio = fullRatio ?? previewRatio;
@@ -44,14 +45,21 @@ function SlideImage({ src, preview, alt, covered, imageOpen, onImageOpenChange }
 
   useEffect(() => {
     let active = true;
+    decodeFailed.current = false;
     const full = image.current!;
     full.decode().then(() => {
       if (active) setFullRatio(full.naturalWidth / full.naturalHeight);
     }).catch(() => {
       // Keep the gallery preview if the full image fails to decode.
+      // For single-URL slides (e.g. external GIFs), reveal the element once loaded.
+      if (!active) return;
+      decodeFailed.current = true;
+      if ((!preview || preview === src) && full.naturalWidth) {
+        setFullRatio(full.naturalWidth / full.naturalHeight);
+      }
     });
     return () => { active = false; };
-  }, [src]);
+  }, [src, preview]);
 
   useEffect(() => {
     if (!imageOpen || !isPresent || !covered || !ratio || origin) return;
@@ -96,6 +104,11 @@ function SlideImage({ src, preview, alt, covered, imageOpen, onImageOpenChange }
           src={src}
           alt={alt}
           className="modal-media-content"
+          onLoad={({ currentTarget }) => {
+            if (decodeFailed.current && (!preview || preview === src) && currentTarget.naturalWidth) {
+              setFullRatio(currentTarget.naturalWidth / currentTarget.naturalHeight);
+            }
+          }}
         />
       </button>
       {origin && isPresent && (
