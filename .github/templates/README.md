@@ -2,44 +2,55 @@
   <tr>
     <td width="50%" valign="top">
       <a href="#">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/user.svg" width="100%" />
+        <img src="{{ASSET_BASE_URL}}/profile/user.svg" width="100%" />
       </a>
       <br />
-      <a href="https://github.com/Jed556?tab=repositories">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/repositories.svg" width="100%" />
+      <a href="https://github.com/{{GITHUB_USER}}?tab=repositories">
+        <img src="{{ASSET_BASE_URL}}/profile/repositories.svg" width="100%" />
       </a>
       <br />
-      <a href="https://gist.github.com/Jed556">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/gists.svg" width="100%" />
-      </a>
-      <br />
-      <a href="#">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/languages.svg" width="100%" />
-      </a>
-      <br />
-      <a href="https://wakatime.com/@Jed556">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/wakatime.svg" width="100%" />
+      <a href="https://gist.github.com/{{GITHUB_USER}}">
+        <img src="{{ASSET_BASE_URL}}/profile/gists.svg" width="100%" />
       </a>
       <br />
       <a href="#">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/streak.svg" alt="Streak" width="100%" />
+        <img src="{{ASSET_BASE_URL}}/profile/languages.svg" width="100%" />
+      </a>
+      <br />
+      <a href="https://wakatime.com/@{{WAKATIME_USER}}">
+        <img src="{{ASSET_BASE_URL}}/profile/wakatime.svg" width="100%" />
+      </a>
+      <br />
+      <a href="#">
+        <img src="{{ASSET_BASE_URL}}/profile/streak.svg" alt="Streak" width="100%" />
       </a>
       <a href="#">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/game.gif" width="100%" />
+        <img src="{{ASSET_BASE_URL}}/profile/game.gif" width="100%" />
       </a>
     </td>
     <td width="50%" valign="top"{{RIGHT_ROWSPAN}}>
-      <a href="https://anilist.co/user/Jed556">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/anilist.svg" width="100%" />
+      <a href="https://anilist.co/user/{{ANILIST_USER}}">
+        <img src="{{ASSET_BASE_URL}}/profile/anilist.svg" width="100%" />
+      </a>
+      <a href="https://anilist.co/user/{{ANILIST_USER}}/favorites">
+        <img src="{{ASSET_BASE_URL}}/profile/anilist-favorite-anime.svg" width="100%" />
+      </a>
+      <a href="https://anilist.co/user/{{ANILIST_USER}}/animelist">
+        <img src="{{ASSET_BASE_URL}}/profile/anilist-watching.svg" width="100%" />
+      </a>
+      <a href="https://anilist.co/user/{{ANILIST_USER}}/favorites">
+        <img src="{{ASSET_BASE_URL}}/profile/anilist-favorite-manga.svg" width="100%" />
+      </a>
+      <a href="https://anilist.co/user/{{ANILIST_USER}}/mangalist">
+        <img src="{{ASSET_BASE_URL}}/profile/anilist-reading.svg" width="100%" />
+      </a>
+      <a href="https://anilist.co/user/{{ANILIST_USER}}/favorites">
+        <img src="{{ASSET_BASE_URL}}/profile/anilist-characters.svg" width="100%" />
       </a>
       <br />
-      <a href="https://steamcommunity.com/id/JED556/">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/steam.svg" width="100%" />
-      </a>
+{{STEAM}}
       <br />
-      <a href="">
-        <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/music.svg" width="100%" />
-      </a>
+{{MUSIC}}
     </td>
   </tr>
 {{SOCIALS}}

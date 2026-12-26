@@ -81,6 +81,10 @@ jobs:
               line-height: 18px;
               margin-top: 2px;
             }
+            .calendar .day[fill="#ebedf0"] {
+              fill: #5e6c7c;
+              fill-opacity: 0.12;
+            }
           output_action: none
           plugins_errors_fatal: yes
 
@@ -122,7 +126,12 @@ jobs:
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           filename: profile/languages.svg
-          extras_css: ${{ env.PROFILE_TITLE_CSS }}
+          extras_css: |
+            ${{ env.PROFILE_TITLE_CSS }}
+            section.column h3.field {
+              align-self: flex-start;
+              margin-left: 10px;
+            }
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -171,7 +180,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          STREAK_OPTIONS: user=Jed556&currStreakLabel=56d364&ring=56d364&fire=56d364&hide_border=true&background=77777700&dates=777777&border=777777&sideLabels=777777&currStreakNum=959da5&sideNums=959da5&stroke=777777&mode=daily
+          STREAK_OPTIONS: user=${{ github.repository_owner }}&currStreakLabel=56d364&ring=56d364&fire=56d364&hide_border=true&background=77777700&dates=777777&border=777777&sideLabels=777777&currStreakNum=959da5&sideNums=959da5&stroke=777777&mode=daily
         run: |
           set -euo pipefail
 
@@ -222,7 +231,7 @@ jobs:
           plugin_anilist_medias: anime, manga
           plugin_anilist_sections: favorites, watching, reading, characters
           plugin_anilist_shuffle: yes
-          plugin_anilist_user: Jed556
+          plugin_anilist_user: ${{ (vars.ANILIST_USER != '' && vars.ANILIST_USER != 'null' && vars.ANILIST_USER != 'none') && vars.ANILIST_USER || github.repository_owner }}
 
           # STYLE
           extras_css: |
@@ -336,19 +345,27 @@ jobs:
         env:
           # 1 or true shows BitChord. 0, false or unset keeps the provider.
           MUSIC_SHOW_BITCHORD: ${{ vars.MUSIC_SHOW_BITCHORD }}
-          UPDATE_README: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'readme')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
+          MUSIC_PROVIDER: ${{ vars.MUSIC_PROVIDER }}
+          MUSIC_USER: ${{ vars.MUSIC_USER }}
+          YOUTUBE_MUSIC_TOKEN: ${{ secrets.YOUTUBE_MUSIC_TOKEN }}
+          ANILIST_USER: ${{ vars.ANILIST_USER || github.repository_owner }}
+          WAKATIME_USER: ${{ vars.WAKATIME_USER || github.repository_owner }}
+          STEAM_USER: ${{ vars.STEAM_USER || 'JED556' }}
+          STEAM_TOKEN: ${{ secrets.STEAM_TOKEN }}
+          STEAM_USER_ID: ${{ secrets.STEAM_USER_ID }}
+          UPDATE_README: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'readme') || contains(inputs.run, 'music') || contains(inputs.run, 'steam')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *' || github.event.schedule == '0 * * * *' || github.event.schedule == '*/10 * * * *') }}
           SOCIAL_WEBSITE: ${{ vars.SOCIAL_WEBSITE }}
           SOCIAL_LINKEDIN: ${{ vars.SOCIAL_LINKEDIN }}
-          SOCIAL_DISCORD: ${{ vars.SOCIAL_DISCORD }}
-          SOCIAL_X: ${{ vars.SOCIAL_X }}
+          SOCIAL_FACEBOOK: ${{ vars.SOCIAL_FACEBOOK }}
           SOCIAL_INSTAGRAM: ${{ vars.SOCIAL_INSTAGRAM }}
+          SOCIAL_X: ${{ vars.SOCIAL_X }}
           SOCIAL_TIKTOK: ${{ vars.SOCIAL_TIKTOK }}
           SOCIAL_YOUTUBE: ${{ vars.SOCIAL_YOUTUBE }}
-          SOCIAL_EMAIL: ${{ vars.SOCIAL_EMAIL }}
-          SOCIAL_FACEBOOK: ${{ vars.SOCIAL_FACEBOOK }}
           SOCIAL_TELEGRAM: ${{ vars.SOCIAL_TELEGRAM }}
           SOCIAL_VIBER: ${{ vars.SOCIAL_VIBER }}
           SOCIAL_WHATSAPP: ${{ vars.SOCIAL_WHATSAPP }}
+          SOCIAL_DISCORD: ${{ vars.SOCIAL_DISCORD }}
+          SOCIAL_EMAIL: ${{ vars.SOCIAL_EMAIL }}
         shell: bash
         run: |
           set -euo pipefail
@@ -356,13 +373,14 @@ jobs:
           if [ "${UPDATE_README}" = "true" ]; then
             python3 .github/scripts/update_readme.py
           fi
-          if git diff --quiet -- profile README.md; then
+          git add -- profile README.md
+          if git diff --cached --quiet -- profile README.md; then
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update profile cards" -- profile README.md
+          git commit -m "Update profile cards"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
   New_Game:

@@ -1,10 +1,20 @@
 """Prepare the cards rendered by lowlighter/metrics before publishing them."""
 
+import hashlib
+import html
+import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from textwrap import dedent
+from urllib.parse import quote, quote_plus
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
@@ -34,6 +44,48 @@ ANILIST_HEADINGS = {
     "currently watching": ("music", "h2", r"^recently played$"),
     "currently reading": ("repositories", "div", r"\bwatchers?$"),
 }
+ANILIST_SLICES = {
+    "favorite anime": "anilist-favorite-anime.svg",
+    "currently watching": "anilist-watching.svg",
+    "favorite manga": "anilist-favorite-manga.svg",
+    "currently reading": "anilist-reading.svg",
+    "favorite characters": "anilist-characters.svg",
+}
+STEAM_SLICES = {
+    "most played": "steam-most-played.svg",
+    "recently played": "steam-recently-played.svg",
+}
+STEAM_SLICE_SPACING_CSS = ".steam .games h2 { margin-top: 0; } .steam .media { margin-bottom: 0; }"
+STEAM_LAST_SLICE_CSS = ".steam .games h2 { margin-top: 0; } .steam .media { margin-bottom: 0; } .steam .games { padding-bottom: 14px; }"
+STEAM_GAMES_OPEN = re.compile(r'<div class="games">')
+STEAM_GAME_NAME = re.compile(r'<div class="about">\s*<div class="name">(.*?)</div>', re.DOTALL)
+STEAM_APPID_COMMENT = re.compile(r"<!--\s*steam-appid:\s*(\d+)\s*-->")
+SLICE_SPACING_CSS = "div.anilist { margin-top: 0; } .anilist h2 { margin-top: 4px; }"
+BITCHORD_URL = "https://bitchord.kushagrasingh.in/"
+MUSIC_SLICE_SPACING_CSS = ".tracklist { margin-top: 0; } .track { margin-bottom: 3px; }"
+MUSIC_LAST_TRACK_CSS = ".tracklist { margin-top: 0; } .track { margin-bottom: 0; }"
+MUSIC_URL_COMMENT = re.compile(r"<!--\s*music-url:\s*(\S+)\s*-->")
+MUSIC_TRACKLIST_OPEN = re.compile(r'<div class="tracklist">')
+MUSIC_TRACK_OPEN = re.compile(r'<div class="track">')
+MUSIC_TRACK_NAME = re.compile(r'<div class="name">(.*?)</div>', re.DOTALL)
+MUSIC_TRACK_ARTIST = re.compile(r'<div class="artist">(.*?)</div>', re.DOTALL)
+YTM_ORIGIN = "https://music.youtube.com"
+YTM_CLIENT_CONTEXT = {
+    "client": {
+        "clientName": "WEB_REMIX",
+        "clientVersion": "1.20250101.01.00",
+        "hl": "en",
+        "gl": "US",
+    }
+}
+ROOT_SVG_OPEN = re.compile(r"<svg\b[^>]*>", re.DOTALL)
+DIV_TOKEN = re.compile(r"<div\b[^>]*>|</div>", re.IGNORECASE)
+FIRST_ANILIST_ROW = re.compile(
+    r'<div class="row fill-width">\s*<section>\s*(?=<div class="anilist">)',
+    re.DOTALL,
+)
+STYLE_BLOCK = re.compile(r"<style(?:\s[^>]*)?(?<!/)>.*?</style>", re.DOTALL)
+DEFS_BLOCK = re.compile(r"<defs\b[^>]*>.*?</defs>", re.DOTALL)
 
 # Only replace an inline icon and its label. Re-serializing the whole document
 # would also rewrite namespaces, embedded artwork and XHTML in foreignObject.
@@ -113,6 +165,10 @@ def rename_headings(content: str, name: str) -> str:
 
 
 AVATAR_SIZE = "44"
+CALENDAR_EMPTY_DAY = re.compile(
+    r'(<rect\b[^>]*\bclass="day"[^>]*\bfill=")(?:#ebedf0|#5d758f)(")(?:\s+fill-opacity="[^"]+")?',
+    re.IGNORECASE,
+)
 USER_HEADING = re.compile(
     r'<h1 class="field">(?P<space>\s*)'
     r'(?P<avatar><img\b[^>]*\bclass="avatar"[^>]*/>)(?P<gap>\s*)'
@@ -145,6 +201,7 @@ def user_card(content: str, login: str = "Jed556") -> str:
         f'{match["end"]}</h1>'
     )
     content = content[:match.start()] + replacement + content[match.end():]
+    content = CALENDAR_EMPTY_DAY.sub(r'\g<1>#5e6c7c\g<2> fill-opacity="0.12"', content)
     return rename_headings(content, "user")
 
 
@@ -205,12 +262,776 @@ def brand_card(content: str, name: str, show_bitchord: str = "") -> str:
     return trim_music_height(result) if name == "music" else result
 
 
+def _find_balanced_div(content: str, start: int) -> int:
+    depth = 0
+    for token in DIV_TOKEN.finditer(content, start):
+        tag = token.group(0)
+        if tag.lower() == "</div>":
+            depth -= 1
+            if depth == 0:
+                return token.end()
+        elif not tag.endswith("/>"):
+            depth += 1
+    raise ValueError("Unbalanced <div> in AniList SVG")
+
+
+def _extract_anilist_blocks(content: str) -> tuple[str, list[tuple[str, str]]]:
+    row_match = FIRST_ANILIST_ROW.search(content)
+    if not row_match:
+        raise ValueError("Expected AniList section container was not found")
+
+    row_start = row_match.start()
+    row_end = _find_balanced_div(content, row_start)
+    row_inner = content[row_start:row_end]
+
+    blocks: list[tuple[str, str]] = []
+    search_pos = 0
+    marker = '<div class="anilist">'
+    while True:
+        idx = row_inner.find(marker, search_pos)
+        if idx == -1:
+            break
+        end_idx = _find_balanced_div(row_inner, idx)
+        block = row_inner[idx:end_idx]
+        heading = FIELD.search(block)
+        if heading and heading["tag"] == "h2":
+            label_key = heading["label"].strip().lower()
+            filename = ANILIST_SLICES.get(label_key)
+            if filename:
+                blocks.append((filename, block))
+        search_pos = end_idx
+
+    if not blocks:
+        raise ValueError("No AniList subsections found to split")
+
+    header_content = content[:row_start] + content[row_end:]
+    return header_content, blocks
+
+
+def _find_chrome_binary() -> str | None:
+    env_bin = os.getenv("CHROME_BIN")
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    for name in ("google-chrome", "chromium", "chromium-browser", "chrome"):
+        found = shutil.which(name)
+        if found:
+            return found
+    for path in (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ):
+        if Path(path).is_file():
+            return path
+    return None
+
+
+def _estimate_slice_height(filename: str, body: str) -> int:
+    if filename == "anilist.svg":
+        return 70
+    if filename == "anilist-characters.svg":
+        return 98
+    if filename == "music.svg":
+        return 54
+    if filename.startswith("music-track-"):
+        return 36
+    if filename == "steam.svg":
+        return 82
+    if filename.startswith("steam-"):
+        return 160
+    name_match = re.search(r'<div class="name">([^<]+)</div>', body)
+    if name_match and len(name_match.group(1).strip()) > 46:
+        return 142
+    return 126
+
+
+def _extract_foreign_inner(svg_content: str) -> str:
+    match = re.search(r"<foreignObject\b[^>]*>(.*)</foreignObject>", svg_content, re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def _measure_slice_heights(
+    slices: dict[str, str],
+    width: int = 480,
+    extra_css_by_name: dict[str, str] | None = None,
+) -> dict[str, int]:
+    chrome = _find_chrome_binary()
+    if not chrome:
+        return {name: _estimate_slice_height(name, body) for name, body in slices.items()}
+
+    base_styles = ""
+    first_svg = next(iter(slices.values()))
+    style_blocks = STYLE_BLOCK.findall(first_svg)
+    if style_blocks:
+        base_styles = html.unescape("\n".join(style_blocks)).replace("svg{", ".slice{")
+
+    scoped_extras = []
+    if extra_css_by_name:
+        for name, css_text in extra_css_by_name.items():
+            if not css_text:
+                continue
+            for rule in re.findall(r"[^}]+\{[^}]+\}", css_text):
+                selectors, body_part = rule.split("{", 1)
+                prefixed = ", ".join(
+                    f'.slice[data-name="{name}"] {sel.strip()}'
+                    for sel in selectors.split(",")
+                    if sel.strip()
+                )
+                scoped_extras.append(f"{prefixed} {{{body_part}")
+
+    slice_divs = []
+    for name, svg_content in slices.items():
+        inner = _extract_foreign_inner(svg_content)
+        slice_divs.append(
+            f'<div class="slice" data-name="{escape(name)}" style="width:{width}px;display:flow-root;">'
+            f"{inner}</div>"
+        )
+
+    html_doc = (
+        "<!doctype html><html><head><meta charset=\"utf-8\" />"
+        "<style>body{margin:0;padding:0;}</style>"
+        f"{base_styles}"
+        f"<style>{' '.join(scoped_extras)}</style>"
+        "</head><body>"
+        + "".join(slice_divs)
+        + '<pre id="out"></pre>'
+        "<script>"
+        "const res={};"
+        "for(const el of document.querySelectorAll('.slice')){"
+        "  res[el.dataset.name]=Math.ceil(el.getBoundingClientRect().height)+2;"
+        "}"
+        "document.getElementById('out').textContent='SLICE_HEIGHTS='+JSON.stringify(res);"
+        "</script></body></html>"
+    )
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            html_path = tmp_dir / "measure.html"
+            profile_dir = tmp_dir / "profile"
+            html_path.write_text(html_doc, encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    chrome,
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--no-sandbox",
+                    f"--user-data-dir={profile_dir}",
+                    "--dump-dom",
+                    html_path.as_uri(),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=30,
+                check=False,
+            )
+            match = re.search(r"SLICE_HEIGHTS=(\{[^<]+\})", proc.stdout)
+            if match:
+                parsed = json.loads(match.group(1))
+                return {
+                    name: int(parsed.get(name) or _estimate_slice_height(name, body))
+                    for name, body in slices.items()
+                }
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+        pass
+
+    return {name: _estimate_slice_height(name, body) for name, body in slices.items()}
+
+
+def _set_root_svg_height(svg_content: str, height: int) -> str:
+    return ROOT_SVG_HEIGHT.sub(lambda m: f"{m[1]}{height}{m[3]}", svg_content, count=1)
+
+
+def split_anilist_card(content: str, measure_heights=None) -> dict[str, str]:
+    header_content, blocks = _extract_anilist_blocks(content)
+    open_match = ROOT_SVG_OPEN.search(content)
+    if not open_match:
+        raise ValueError("Missing root <svg> tag in AniList card")
+    svg_open = open_match.group(0)
+    defs_match = DEFS_BLOCK.search(content)
+    defs_part = f"\n    {defs_match.group(0)}" if defs_match else ""
+    styles_part = "".join(f"\n    {s}" for s in STYLE_BLOCK.findall(content))
+
+    slices: dict[str, str] = {"anilist.svg": header_content}
+    for filename, block in blocks:
+        slices[filename] = (
+            f"{svg_open}{defs_part}{styles_part}\n"
+            f"    <style>{SLICE_SPACING_CSS}</style>\n"
+            '    <foreignObject x="0" y="0" width="100%" height="100%">\n'
+            '        <div xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">\n'
+            "            <section>\n"
+            '                <div class="row fill-width">\n'
+            "                    <section>\n"
+            f"                        {block}\n"
+            "                    </section>\n"
+            "                </div>\n"
+            "            </section>\n"
+            "        </div>\n"
+            '        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>\n'
+            "    </foreignObject>\n"
+            "</svg>\n"
+        )
+
+    measurer = _measure_slice_heights if measure_heights is None else measure_heights
+    extra_css_by_name = {
+        name: SLICE_SPACING_CSS for name in slices if name != "anilist.svg"
+    }
+    heights = (
+        measurer(slices, extra_css_by_name=extra_css_by_name)
+        if measurer is _measure_slice_heights
+        else measurer(slices)
+    )
+    result: dict[str, str] = {}
+    for filename, svg_text in slices.items():
+        sized = _set_root_svg_height(svg_text, int(heights[filename]))
+        ElementTree.fromstring(sized)
+        result[filename] = sized
+    return result
+
+
+def _strip_tags_and_unescape(raw: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", raw))).strip()
+
+
+def _extract_music_tracks(content: str) -> tuple[str, list[tuple[str, str, str]]]:
+    tl_match = MUSIC_TRACKLIST_OPEN.search(content)
+    if not tl_match:
+        raise ValueError("Expected music tracklist container was not found")
+
+    tl_start = tl_match.start()
+    tl_end = _find_balanced_div(content, tl_start)
+    tl_inner = content[tl_start:tl_end]
+
+    tracks: list[tuple[str, str, str]] = []
+    pos = 0
+    while True:
+        tr_match = MUSIC_TRACK_OPEN.search(tl_inner, pos)
+        if not tr_match:
+            break
+        tr_start = tr_match.start()
+        tr_end = _find_balanced_div(tl_inner, tr_start)
+        block = tl_inner[tr_start:tr_end]
+        name_m = MUSIC_TRACK_NAME.search(block)
+        artist_m = MUSIC_TRACK_ARTIST.search(block)
+        title = _strip_tags_and_unescape(name_m.group(1)) if name_m else ""
+        artist = _strip_tags_and_unescape(artist_m.group(1)) if artist_m else ""
+        tracks.append((block, title, artist))
+        pos = tr_end
+
+    if not tracks:
+        raise ValueError("No music tracks found to split")
+
+    header_content = content[:tl_start] + content[tl_end:]
+    return header_content, tracks
+
+
+def _parse_cookie_value(cookie: str, names: tuple[str, ...]) -> str | None:
+    parts: dict[str, str] = {}
+    for item in (cookie or "").split(";"):
+        if "=" not in item:
+            continue
+        k, v = item.split("=", 1)
+        parts[k.strip()] = v.strip()
+    for name in names:
+        if parts.get(name):
+            return parts[name]
+    return None
+
+
+def _sapisid_hash(
+    sapisid: str,
+    origin: str = YTM_ORIGIN,
+    timestamp: int | None = None,
+) -> str:
+    ts = int(time.time()) if timestamp is None else int(timestamp)
+    digest = hashlib.sha1(f"{ts} {sapisid} {origin}".encode("utf-8")).hexdigest()
+    return f"SAPISIDHASH {ts}_{digest}"
+
+
+def _extract_runs_text(col: dict) -> str:
+    renderer = col.get("musicResponsiveListItemFlexColumnRenderer") or {}
+    runs = (renderer.get("text") or {}).get("runs") or []
+    return "".join(str(r.get("text", "")) for r in runs).strip()
+
+
+def _extract_ytm_items(payload: object) -> list[tuple[str, str, str]]:
+    items: list[tuple[str, str, str]] = []
+    media_labels = {"song", "video", "episode", "podcast", "single", "album"}
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            renderer = node.get("musicResponsiveListItemRenderer")
+            if isinstance(renderer, dict):
+                video_id = (renderer.get("playlistItemData") or {}).get("videoId")
+                if not video_id:
+                    play_btn = (
+                        ((renderer.get("overlay") or {}).get("musicItemThumbnailOverlayRenderer") or {})
+                        .get("content", {})
+                        .get("musicPlayButtonRenderer", {})
+                    )
+                    video_id = (
+                        (play_btn.get("playNavigationEndpoint") or {})
+                        .get("watchEndpoint", {})
+                        .get("videoId")
+                    )
+                cols = renderer.get("flexColumns") or []
+                if not video_id and cols:
+                    first_runs = (
+                        (cols[0].get("musicResponsiveListItemFlexColumnRenderer") or {})
+                        .get("text", {})
+                        .get("runs")
+                        or []
+                    )
+                    for run in first_runs:
+                        vid = (
+                            (run.get("navigationEndpoint") or {})
+                            .get("watchEndpoint", {})
+                            .get("videoId")
+                        )
+                        if vid:
+                            video_id = vid
+                            break
+                title = _extract_runs_text(cols[0]) if len(cols) >= 1 else ""
+                raw_sub = _extract_runs_text(cols[1]) if len(cols) >= 2 else ""
+                sub_parts = [p.strip() for p in raw_sub.split("•") if p.strip()]
+                if sub_parts and sub_parts[0].lower() in media_labels and len(sub_parts) > 1:
+                    artist = sub_parts[1]
+                else:
+                    artist = sub_parts[0] if sub_parts else ""
+                if video_id and title:
+                    items.append((title, artist, str(video_id)))
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for entry in node:
+                walk(entry)
+
+    walk(payload)
+    return items
+
+
+def _fetch_ytm_history(cookie: str, timeout: float = 10.0) -> list[tuple[str, str, str]]:
+    if not cookie or not cookie.strip():
+        return []
+    sapisid = _parse_cookie_value(cookie, ("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID"))
+    headers = {
+        "Content-Type": "application/json",
+        "Origin": YTM_ORIGIN,
+        "Referer": f"{YTM_ORIGIN}/history",
+        "Cookie": cookie.strip(),
+        "User-Agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        ),
+    }
+    if sapisid:
+        headers["Authorization"] = _sapisid_hash(sapisid)
+    body = json.dumps({"context": YTM_CLIENT_CONTEXT, "browseId": "FEmusic_history"}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{YTM_ORIGIN}/youtubei/v1/browse?prettyPrint=false",
+        data=body,
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return _extract_ytm_items(json.loads(resp.read().decode("utf-8", errors="replace")))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        return []
+
+
+def _search_ytm_video_id(title: str, artist: str, timeout: float = 10.0) -> str | None:
+    query = f"{title} {artist}".strip()
+    if not query:
+        return None
+    headers = {
+        "Content-Type": "application/json",
+        "Origin": YTM_ORIGIN,
+        "Referer": f"{YTM_ORIGIN}/",
+        "User-Agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        ),
+    }
+    # params selects the "Songs" filter in YouTube Music search.
+    body = json.dumps(
+        {
+            "context": YTM_CLIENT_CONTEXT,
+            "query": query,
+            "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        f"{YTM_ORIGIN}/youtubei/v1/search?prettyPrint=false",
+        data=body,
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            results = _extract_ytm_items(json.loads(resp.read().decode("utf-8", errors="replace")))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        return None
+    if not results:
+        return None
+    nt, na = _norm_music_key(title), _norm_music_key(artist)
+    for r_title, r_artist, vid in results:
+        if _norm_music_key(r_title) == nt and (not na or na in _norm_music_key(r_artist)):
+            return vid
+    return results[0][2]
+
+
+def _norm_music_key(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(text or "").casefold()).strip()
+
+
+def fallback_track_url(title: str, artist: str, provider: str = "youtube") -> str:
+    q = quote_plus(f"{title} {artist}".strip())
+    prov = (provider or "youtube").strip().lower()
+    if prov == "spotify":
+        return f"https://open.spotify.com/search/{q}" if q else "https://open.spotify.com"
+    if prov == "lastfm":
+        return f"https://www.last.fm/search/tracks?q={q}" if q else "https://www.last.fm"
+    if prov == "apple":
+        return f"https://music.apple.com/search?term={q}" if q else "https://music.apple.com"
+    return f"https://music.youtube.com/search?q={q}" if q else YTM_ORIGIN
+
+
+def resolve_music_track_urls(
+    tracks: list[tuple[str, str]],
+    provider: str = "youtube",
+    youtube_cookie: str = "",
+    history_fetcher=None,
+    search_fetcher=None,
+) -> list[str]:
+    prov = (provider or "youtube").strip().lower()
+    if prov != "youtube":
+        return [fallback_track_url(t, a, prov) for t, a in tracks]
+
+    h_fetch = _fetch_ytm_history if history_fetcher is None else history_fetcher
+    s_fetch = _search_ytm_video_id if search_fetcher is None else search_fetcher
+    history = h_fetch(youtube_cookie) if youtube_cookie else []
+
+    by_pair: dict[tuple[str, str], str] = {}
+    by_title: dict[str, str] = {}
+    for h_title, h_artist, vid in history:
+        nt, na = _norm_music_key(h_title), _norm_music_key(h_artist)
+        by_pair.setdefault((nt, na), vid)
+        by_title.setdefault(nt, vid)
+
+    urls: list[str] = []
+    for title, artist in tracks:
+        nt, na = _norm_music_key(title), _norm_music_key(artist)
+        vid = by_pair.get((nt, na)) or by_title.get(nt)
+        if not vid:
+            vid = s_fetch(title, artist)
+        if vid:
+            urls.append(f"{YTM_ORIGIN}/watch?v={vid}")
+        else:
+            urls.append(fallback_track_url(title, artist, prov))
+    return urls
+
+
+def split_music_card(
+    content: str,
+    provider: str = "youtube",
+    youtube_cookie: str = "",
+    measure_heights=None,
+    url_resolver=None,
+) -> dict[str, str]:
+    header_content, tracks = _extract_music_tracks(content)
+    open_match = ROOT_SVG_OPEN.search(content)
+    if not open_match:
+        raise ValueError("Missing root <svg> tag in music card")
+    svg_open = open_match.group(0)
+    defs_match = DEFS_BLOCK.search(content)
+    defs_part = f"\n    {defs_match.group(0)}" if defs_match else ""
+    styles_part = "".join(f"\n    {s}" for s in STYLE_BLOCK.findall(content))
+
+    resolver = resolve_music_track_urls if url_resolver is None else url_resolver
+    track_pairs = [(title, artist) for _, title, artist in tracks]
+    urls = resolver(track_pairs, provider, youtube_cookie)
+
+    slices: dict[str, str] = {"music.svg": header_content}
+    extra_css_by_name: dict[str, str] = {}
+    for idx, ((block, _title, _artist), url) in enumerate(zip(tracks, urls), start=1):
+        filename = f"music-track-{idx}.svg"
+        is_last = idx == len(tracks)
+        slice_css = MUSIC_LAST_TRACK_CSS if is_last else MUSIC_SLICE_SPACING_CSS
+        extra_css_by_name[filename] = slice_css
+        safe_url = url.replace("--", "%2D%2D")
+        slices[filename] = (
+            f"{svg_open}{defs_part}{styles_part}\n"
+            f"    <style>{slice_css}</style>\n"
+            f"    <!-- music-url: {safe_url} -->\n"
+            '    <foreignObject x="0" y="0" width="100%" height="100%">\n'
+            '        <div xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">\n'
+            "            <section>\n"
+            '                <div class="row fill-width">\n'
+            "                    <section>\n"
+            '                        <div class="tracklist">\n'
+            f"                            {block}\n"
+            "                        </div>\n"
+            "                    </section>\n"
+            "                </div>\n"
+            "            </section>\n"
+            "        </div>\n"
+            '        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>\n'
+            "    </foreignObject>\n"
+            "</svg>\n"
+        )
+
+    measurer = _measure_slice_heights if measure_heights is None else measure_heights
+    heights = (
+        measurer(slices, extra_css_by_name=extra_css_by_name)
+        if measurer is _measure_slice_heights
+        else measurer(slices)
+    )
+    result: dict[str, str] = {}
+    for filename, svg_text in slices.items():
+        sized = _set_root_svg_height(svg_text, int(heights[filename]))
+        ElementTree.fromstring(sized)
+        result[filename] = sized
+    return result
+
+
+def _norm_steam_name(text: str) -> str:
+    cleaned = html.unescape(text or "")
+    cleaned = re.sub(r"[™®©]", "", cleaned)
+    return re.sub(r"\s+", " ", cleaned).casefold().strip()
+
+
+def _resolve_steam_vanity(token: str, vanity: str, timeout: float = 10.0) -> str | None:
+    if not token or not vanity:
+        return None
+    url = (
+        "https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/"
+        f"?key={quote(token, safe='')}&vanityurl={quote(vanity, safe='')}&format=json"
+    )
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        return None
+    response = data.get("response") if isinstance(data, dict) else None
+    if isinstance(response, dict) and response.get("success") == 1:
+        steamid = str(response.get("steamid") or "").strip()
+        if steamid.isdigit():
+            return steamid
+    return None
+
+
+def _fetch_steam_player_games(
+    token: str,
+    steam_user_id: str,
+    timeout: float = 10.0,
+) -> list[tuple[str, str]]:
+    token = (token or "").strip()
+    user_id = (steam_user_id or "").strip()
+    if not token or not user_id:
+        return []
+    steamid = user_id if user_id.isdigit() else _resolve_steam_vanity(token, user_id, timeout=timeout)
+    if not steamid:
+        return []
+
+    endpoints = (
+        "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v0001/"
+        f"?key={quote(token, safe='')}&steamid={quote(steamid, safe='')}&format=json",
+        "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/"
+        f"?key={quote(token, safe='')}&steamid={quote(steamid, safe='')}"
+        "&include_appinfo=1&include_played_free_games=1&format=json",
+    )
+    games: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for url in endpoints:
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+            continue
+        response = data.get("response") if isinstance(data, dict) else None
+        raw_games = response.get("games") if isinstance(response, dict) else None
+        if not isinstance(raw_games, list):
+            continue
+        for entry in raw_games:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or "").strip()
+            appid = str(entry.get("appid") or "").strip()
+            if name and appid.isdigit() and (name, appid) not in seen:
+                seen.add((name, appid))
+                games.append((name, appid))
+    return games
+
+
+def _search_steam_store_appid(name: str, timeout: float = 10.0) -> str | None:
+    query = (name or "").strip()
+    if not query:
+        return None
+    url = f"https://store.steampowered.com/api/storesearch/?term={quote_plus(query)}&l=english&cc=US"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        return None
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        return None
+    target = _norm_steam_name(query)
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        item_name = str(item.get("name") or "")
+        item_id = str(item.get("id") or "").strip()
+        if item_id.isdigit() and _norm_steam_name(item_name) == target:
+            return item_id
+    first = items[0]
+    if isinstance(first, dict):
+        first_id = str(first.get("id") or "").strip()
+        if first_id.isdigit():
+            return first_id
+    return None
+
+
+def resolve_steam_appids(
+    game_names: list[str],
+    steam_token: str = "",
+    steam_user_id: str = "",
+    player_games_fetcher=None,
+    store_search_fetcher=None,
+) -> list[str | None]:
+    p_fetch = _fetch_steam_player_games if player_games_fetcher is None else player_games_fetcher
+    s_fetch = _search_steam_store_appid if store_search_fetcher is None else store_search_fetcher
+
+    player_games = p_fetch(steam_token, steam_user_id) if (player_games_fetcher or (steam_token and steam_user_id)) else []
+    by_exact: dict[str, str] = {}
+    by_norm: dict[str, str] = {}
+    for g_name, g_appid in player_games:
+        appid_str = str(g_appid).strip()
+        if not appid_str.isdigit():
+            continue
+        exact_key = re.sub(r"\s+", " ", html.unescape(g_name or "")).casefold().strip()
+        norm_key = _norm_steam_name(g_name)
+        by_exact.setdefault(exact_key, appid_str)
+        by_norm.setdefault(norm_key, appid_str)
+
+    resolved: list[str | None] = []
+    for name in game_names:
+        exact_key = re.sub(r"\s+", " ", html.unescape(name or "")).casefold().strip()
+        norm_key = _norm_steam_name(name)
+        appid = by_exact.get(exact_key) or by_norm.get(norm_key)
+        if not appid:
+            candidate = s_fetch(name)
+            appid = str(candidate).strip() if candidate is not None else None
+        resolved.append(appid if appid and appid.isdigit() else None)
+    return resolved
+
+
+def _extract_steam_blocks(content: str) -> tuple[str, list[tuple[str, str, str]]]:
+    blocks: list[tuple[str, str, str]] = []
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    while True:
+        match = STEAM_GAMES_OPEN.search(content, pos)
+        if not match:
+            break
+        start = match.start()
+        end = _find_balanced_div(content, start)
+        block = content[start:end]
+        heading = FIELD.search(block)
+        if heading and heading["tag"] == "h2":
+            label_key = heading["label"].strip().lower()
+            filename = STEAM_SLICES.get(label_key)
+            if filename:
+                name_match = STEAM_GAME_NAME.search(block)
+                game_name = _strip_tags_and_unescape(name_match.group(1)) if name_match else ""
+                blocks.append((filename, block, game_name))
+                spans.append((start, end))
+        pos = end
+
+    if not blocks:
+        raise ValueError("No Steam game subsections found to split")
+
+    header_content = content
+    for start, end in reversed(spans):
+        header_content = header_content[:start] + header_content[end:]
+    return header_content, blocks
+
+
+def split_steam_card(
+    content: str,
+    steam_token: str = "",
+    steam_user_id: str = "",
+    measure_heights=None,
+    appid_resolver=None,
+) -> dict[str, str]:
+    header_content, blocks = _extract_steam_blocks(content)
+    open_match = ROOT_SVG_OPEN.search(content)
+    if not open_match:
+        raise ValueError("Missing root <svg> tag in Steam card")
+    svg_open = open_match.group(0)
+    defs_match = DEFS_BLOCK.search(content)
+    defs_part = f"\n    {defs_match.group(0)}" if defs_match else ""
+    styles_part = "".join(f"\n    {s}" for s in STYLE_BLOCK.findall(content))
+
+    resolver = resolve_steam_appids if appid_resolver is None else appid_resolver
+    game_names = [game_name for _, _, game_name in blocks]
+    appids = resolver(game_names, steam_token, steam_user_id)
+
+    slices: dict[str, str] = {"steam.svg": header_content}
+    extra_css_by_name: dict[str, str] = {}
+    for idx, ((filename, block, _game_name), appid) in enumerate(zip(blocks, appids), start=1):
+        slice_css = STEAM_LAST_SLICE_CSS if idx == len(blocks) else STEAM_SLICE_SPACING_CSS
+        extra_css_by_name[filename] = slice_css
+        appid_comment = (
+            f"    <!-- steam-appid: {appid} -->\n"
+            if appid and str(appid).isdigit()
+            else ""
+        )
+        slices[filename] = (
+            f"{svg_open}{defs_part}{styles_part}\n"
+            f"    <style>{slice_css}</style>\n"
+            f"{appid_comment}"
+            '    <foreignObject x="0" y="0" width="100%" height="100%">\n'
+            '        <div xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">\n'
+            '            <section class="steam">\n'
+            f"                {block}\n"
+            "            </section>\n"
+            "        </div>\n"
+            '        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>\n'
+            "    </foreignObject>\n"
+            "</svg>\n"
+        )
+
+    measurer = _measure_slice_heights if measure_heights is None else measure_heights
+    heights = (
+        measurer(slices, extra_css_by_name=extra_css_by_name)
+        if measurer is _measure_slice_heights
+        else measurer(slices)
+    )
+    result: dict[str, str] = {}
+    for filename, svg_text in slices.items():
+        sized = _set_root_svg_height(svg_text, int(heights[filename]))
+        ElementTree.fromstring(sized)
+        result[filename] = sized
+    return result
+
+
 def update_cards(
     renders: Path,
     profile: Path,
     show_bitchord: str = "",
     login: str = "Jed556",
     include_repositories: bool = True,
+    music_provider: str = "youtube",
+    youtube_cookie: str = "",
+    steam_token: str = "",
+    steam_user_id: str = "",
 ) -> None:
     # Scheduled and manual runs only render the requested subset of cards.
     user = renders / "user.svg"
@@ -234,10 +1055,35 @@ def update_cards(
         try:
             content = brand_card(rendered.read_text(encoding="utf-8"), name, show_bitchord)
             ElementTree.fromstring(content)
+            if name == "anilist" and FIRST_ANILIST_ROW.search(content):
+                outputs = split_anilist_card(content)
+            elif name == "steam" and STEAM_GAMES_OPEN.search(content):
+                outputs = split_steam_card(
+                    content,
+                    steam_token=steam_token,
+                    steam_user_id=steam_user_id,
+                )
+            elif name == "music" and '<div class="track">' in content:
+                outputs = split_music_card(
+                    content,
+                    provider=music_provider,
+                    youtube_cookie=youtube_cookie,
+                )
+            else:
+                outputs = {rendered.name: content}
         except (ValueError, ElementTree.ParseError) as error:
             print(f"::warning::Keeping the previous {name} card. {error}")
             continue
-        (profile / rendered.name).write_text(content, encoding="utf-8", newline="\n")
+        if name == "music" and len(outputs) > 1:
+            for stale in profile.glob("music-track-*.svg"):
+                if stale.name not in outputs:
+                    stale.unlink(missing_ok=True)
+        if name == "steam" and len(outputs) > 1:
+            for stale_name in STEAM_SLICES.values():
+                if stale_name not in outputs:
+                    (profile / stale_name).unlink(missing_ok=True)
+        for out_name, out_content in outputs.items():
+            (profile / out_name).write_text(out_content, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
@@ -247,4 +1093,8 @@ if __name__ == "__main__":
         os.getenv("MUSIC_SHOW_BITCHORD", ""),
         os.getenv("GITHUB_REPOSITORY_OWNER") or "Jed556",
         include_repositories="--skip-repositories" not in sys.argv[2:],
+        music_provider=os.getenv("MUSIC_PROVIDER", "youtube"),
+        youtube_cookie=os.getenv("YOUTUBE_MUSIC_TOKEN", ""),
+        steam_token=os.getenv("STEAM_TOKEN", ""),
+        steam_user_id=os.getenv("STEAM_USER_ID", ""),
     )

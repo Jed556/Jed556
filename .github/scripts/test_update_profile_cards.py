@@ -3,7 +3,19 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from update_profile_cards import ICONS, brand_card, update_cards, user_card
+from update_profile_cards import (
+    ICONS,
+    _extract_ytm_items,
+    _sapisid_hash,
+    brand_card,
+    resolve_music_track_urls,
+    resolve_steam_appids,
+    split_anilist_card,
+    split_music_card,
+    split_steam_card,
+    update_cards,
+    user_card,
+)
 
 
 ICON = '<svg width="16" height="16"><path d="M0 0"/></svg>'
@@ -280,6 +292,28 @@ class ProfileCardTest(unittest.TestCase):
         self.assertEqual(result, expected)
         self.assertEqual(user_card(result, "Jed556"), result)
 
+    def test_user_card_replaces_blank_calendar_day_fill_with_adaptive_shade(self):
+        raw = (
+            '<svg><h1 class="field">'
+            '<img class="avatar" src="data:image/jpg;base64,AAA" width="20" height="20" />'
+            '<span>Jed556</span>'
+            '</h1>'
+            '<rect class="day" x="0" y="0" width="11" height="11" fill="#40c463" rx="2" ry="2"/>'
+            '<rect class="day" x="15" y="0" width="11" height="11" fill="#ebedf0" rx="2" ry="2"/>'
+            '</svg>'
+        )
+        result = user_card(raw, "Jed556")
+        self.assertNotIn('fill="#ebedf0"', result)
+        self.assertIn(
+            '<rect class="day" x="15" y="0" width="11" height="11" fill="#5e6c7c" fill-opacity="0.12" rx="2" ry="2"/>',
+            result,
+        )
+        self.assertIn(
+            '<rect class="day" x="0" y="0" width="11" height="11" fill="#40c463" rx="2" ry="2"/>',
+            result,
+        )
+        self.assertEqual(user_card(result, "Jed556"), result)
+
     def test_update_cards_updates_valid_user_and_keeps_previous_on_invalid(self):
         valid_user = (
             '<svg><h1 class="field">'
@@ -307,6 +341,286 @@ class ProfileCardTest(unittest.TestCase):
             self.assertIn('width="44" height="44"', result)
             self.assertIn('<span>Jed556</span>', result)
             self.assertIn('<span class="user-name">Jerrald Guiriba</span>', result)
+
+    def test_split_anilist_card_produces_valid_slices_for_all_sections(self):
+        from xml.etree import ElementTree
+
+        def block(heading, extra):
+            return (
+                '<div class="anilist">'
+                f'<h2 class="field">{ICON}{heading}</h2>'
+                f'<div class="medias">{extra}</div>'
+                '</div>'
+            )
+
+        card = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="710">'
+            '<defs><style/></defs>'
+            '<style>svg{font-size:14px;}</style>'
+            '<foreignObject x="0" y="0" width="100%" height="100%">'
+            '<div xmlns="http://www.w3.org/1999/xhtml" class="items-wrapper"><section>'
+            f'<h2 class="field">{ICON}AniList</h2>'
+            '<div class="row fill-width"><section><div class="field">Favorite genres: Action</div></section></div>'
+            '<div class="row"><section><div class="field">10 minutes watched</div></section></div>'
+            '<div class="row fill-width"><section>'
+            + block("Favorite Anime", '<div class="media"><div class="name">FavA</div></div>')
+            + block("Currently Watching", '<div class="media"><div class="name">WatchB</div></div>')
+            + block("Favorite Manga", '<div class="media"><div class="name">FavM</div></div>')
+            + block("Currently Reading", '<div class="media"><div class="name">ReadR</div></div>')
+            + block("Favorite Characters", '<div class="characters"><span>CharC</span></div>')
+            + '</section></div>'
+            '</section></div>'
+            '</foreignObject></svg>'
+        )
+
+        expected_heights = {
+            "anilist.svg": 72,
+            "anilist-favorite-anime.svg": 130,
+            "anilist-watching.svg": 128,
+            "anilist-favorite-manga.svg": 132,
+            "anilist-reading.svg": 129,
+            "anilist-characters.svg": 99,
+        }
+        slices = split_anilist_card(card, measure_heights=lambda _s: expected_heights)
+        self.assertEqual(set(slices.keys()), set(expected_heights.keys()))
+
+        expected_markers = {
+            "anilist.svg": ("Favorite genres: Action", "FavA"),
+            "anilist-favorite-anime.svg": ("FavA", "WatchB"),
+            "anilist-watching.svg": ("WatchB", "FavM"),
+            "anilist-favorite-manga.svg": ("FavM", "ReadR"),
+            "anilist-reading.svg": ("ReadR", "CharC"),
+            "anilist-characters.svg": ("CharC", "ReadR"),
+        }
+        for filename, content in slices.items():
+            with self.subTest(slice=filename):
+                ElementTree.fromstring(content)
+                self.assertIn(f'height="{expected_heights[filename]}"', content)
+                present, absent = expected_markers[filename]
+                self.assertIn(present, content)
+                self.assertNotIn(absent, content)
+
+        # update_cards writes all 6 sliced files when rendering a real AniList card
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory)
+            renders = profile / "renders"
+            renders.mkdir()
+            (renders / "anilist.svg").write_text(card, encoding="utf-8")
+            with patch("update_profile_cards.split_anilist_card", return_value=slices):
+                update_cards(renders, profile)
+            for filename in expected_heights:
+                self.assertTrue((profile / filename).is_file(), f"Missing {filename}")
+
+    def test_split_music_card_produces_valid_slices_with_embedded_urls(self):
+        from xml.etree import ElementTree
+
+        def track_html(title, artist):
+            return (
+                '<div class="track">'
+                '<img src="data:image/jpg;base64,AAA" width="32" height="32" alt="" />'
+                '<div class="infos">'
+                f'<div class="name">{title}</div>'
+                f'<div class="artist">{artist}</div>'
+                '</div></div>'
+            )
+
+        card = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="182">'
+            '<defs><style/></defs>'
+            '<style>svg{font-size:14px;}</style>'
+            '<foreignObject x="0" y="0" width="100%" height="100%">'
+            '<div xmlns="http://www.w3.org/1999/xhtml" class="items-wrapper"><section>'
+            f'<h2 class="field">{ICON}Recently Played</h2>'
+            '<div class="row fill-width"><section>'
+            f'<div class="field">{ICON}From BitChord</div>'
+            '<div class="tracklist">'
+            + track_html("Song One", "Artist A")
+            + track_html("Song Two", "Artist B")
+            + track_html("Song Three", "Artist C")
+            + '</div></section></div></section></div></foreignObject></svg>'
+        )
+
+        expected_urls = [
+            "https://music.youtube.com/watch?v=id--1",
+            "https://music.youtube.com/watch?v=id_2",
+            "https://music.youtube.com/watch?v=id_3",
+        ]
+        expected_heights = {
+            "music.svg": 54,
+            "music-track-1.svg": 36,
+            "music-track-2.svg": 36,
+            "music-track-3.svg": 33,
+        }
+        slices = split_music_card(
+            card,
+            measure_heights=lambda _s: expected_heights,
+            url_resolver=lambda tracks, _p, _c: expected_urls,
+        )
+        self.assertEqual(set(slices.keys()), set(expected_heights.keys()))
+        for name, content in slices.items():
+            ElementTree.fromstring(content)
+            self.assertIn(f'height="{expected_heights[name]}"', content)
+        self.assertIn("From BitChord", slices["music.svg"])
+        self.assertNotIn("Song One", slices["music.svg"])
+        self.assertIn("<!-- music-url: https://music.youtube.com/watch?v=id%2D%2D1 -->", slices["music-track-1.svg"])
+        self.assertIn("Song Two", slices["music-track-2.svg"])
+        self.assertNotIn("Song One", slices["music-track-2.svg"])
+        self.assertIn("Song Three", slices["music-track-3.svg"])
+
+    def test_ytm_history_matching_and_sapisid_hash(self):
+        auth = _sapisid_hash("secret123", timestamp=1700000000)
+        self.assertTrue(auth.startswith("SAPISIDHASH 1700000000_"))
+        self.assertEqual(len(auth.split("_")[1]), 40)
+
+        payload = {
+            "contents": [
+                {
+                    "musicResponsiveListItemRenderer": {
+                        "playlistItemData": {"videoId": "abc123"},
+                        "flexColumns": [
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "MAGIC"}]}}},
+                            {
+                                "musicResponsiveListItemFlexColumnRenderer": {
+                                    "text": {"runs": [{"text": "Song • Ado • Single"}]}
+                                }
+                            },
+                        ],
+                    }
+                }
+            ]
+        }
+        items = _extract_ytm_items(payload)
+        self.assertEqual(items, [("MAGIC", "Ado", "abc123")])
+
+        urls = resolve_music_track_urls(
+            [("MAGIC", "Ado"), ("Unknown Track", "Nobody")],
+            provider="youtube",
+            youtube_cookie="SAPISID=secret123",
+            history_fetcher=lambda _c: items,
+            search_fetcher=lambda _t, _a: None,
+        )
+        self.assertEqual(
+            urls,
+            [
+                "https://music.youtube.com/watch?v=abc123",
+                "https://music.youtube.com/search?q=Unknown+Track+Nobody",
+            ],
+        )
+
+    def test_split_steam_card_produces_valid_slices_with_embedded_appids(self):
+        from xml.etree import ElementTree
+
+        def game_block(heading, game_title, ach_title):
+            return (
+                '<div class="games">'
+                f'<h2 class="field">{ICON}{heading}</h2>'
+                '<div class="medias"><div class="media">'
+                '<img src="data:image/jpg;base64,AAA" alt="" />'
+                '<div class="about">'
+                f'<div class="name">{game_title}</div>'
+                '<div class="achievements"><div class="achievement">'
+                f'<div><div class="name"><div>{ach_title}</div></div></div>'
+                '</div></div>'
+                '</div></div></div></div>'
+            )
+
+        card = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="395">'
+            '<defs><style/></defs>'
+            '<style>svg{font-size:14px;}</style>'
+            '<foreignObject x="0" y="0" width="100%" height="100%">'
+            '<div xmlns="http://www.w3.org/1999/xhtml" class="items-wrapper">'
+            '<section class="steam">'
+            f'<h2 class="field">{ICON}Steam</h2>'
+            '<div class="row"><section><div class="field">'
+            f'{ICON}JΞD556'
+            '</div></section></div>'
+            + game_block("Most Played", "Forza Horizon 4", "Tortoise and the Hare")
+            + game_block("Recently Played", "Crash Bandicoot™ N. Sane Trilogy", "C3 | Fruit Fighter")
+            + '</section></div></foreignObject></svg>'
+        )
+
+        seen_names = []
+
+        def fake_resolver(names, _tok, _uid):
+            seen_names.extend(names)
+            return ["1293830", "731490"]
+
+        expected_heights = {
+            "steam.svg": 82,
+            "steam-most-played.svg": 158,
+            "steam-recently-played.svg": 160,
+        }
+        slices = split_steam_card(
+            card,
+            measure_heights=lambda _s: expected_heights,
+            appid_resolver=fake_resolver,
+        )
+        self.assertEqual(seen_names, ["Forza Horizon 4", "Crash Bandicoot™ N. Sane Trilogy"])
+        self.assertEqual(set(slices.keys()), set(expected_heights.keys()))
+        for name, content in slices.items():
+            ElementTree.fromstring(content)
+            self.assertIn(f'height="{expected_heights[name]}"', content)
+        self.assertIn("JΞD556", slices["steam.svg"])
+        self.assertNotIn("Forza Horizon 4", slices["steam.svg"])
+        self.assertIn('<section class="steam">', slices["steam-most-played.svg"])
+        self.assertIn("<!-- steam-appid: 1293830 -->", slices["steam-most-played.svg"])
+        self.assertNotIn("Crash Bandicoot", slices["steam-most-played.svg"])
+        self.assertIn('<section class="steam">', slices["steam-recently-played.svg"])
+        self.assertIn("<!-- steam-appid: 731490 -->", slices["steam-recently-played.svg"])
+
+        single_card = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240">'
+            '<defs><style/></defs>'
+            '<style>svg{font-size:14px;}</style>'
+            '<foreignObject x="0" y="0" width="100%" height="100%">'
+            '<div xmlns="http://www.w3.org/1999/xhtml" class="items-wrapper">'
+            '<section class="steam">'
+            f'<h2 class="field">{ICON}Steam</h2>'
+            '<div class="row"><section><div class="field">'
+            f'{ICON}JΞD556'
+            '</div></section></div>'
+            + game_block("Most Played", "Forza Horizon 4", "Tortoise and the Hare")
+            + '</section></div></foreignObject></svg>'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory)
+            renders = profile / "renders"
+            renders.mkdir()
+            (profile / "steam-recently-played.svg").write_text("<svg/>", encoding="utf-8")
+            (renders / "steam.svg").write_text(single_card, encoding="utf-8")
+            single_slices = {
+                "steam.svg": slices["steam.svg"],
+                "steam-most-played.svg": slices["steam-most-played.svg"],
+            }
+            with patch("update_profile_cards.split_steam_card", return_value=single_slices):
+                update_cards(renders, profile, steam_token="tok", steam_user_id="123")
+            self.assertTrue((profile / "steam.svg").is_file())
+            self.assertTrue((profile / "steam-most-played.svg").is_file())
+            self.assertFalse((profile / "steam-recently-played.svg").exists())
+
+    def test_resolve_steam_appids_prefers_player_games_and_falls_back_to_store(self):
+        store_calls = []
+
+        def fake_player(_tok, _uid):
+            return [
+                ("Forza Horizon 4", "1293830"),
+                ("Crash Bandicoot N. Sane Trilogy", "731490"),
+            ]
+
+        def fake_store(name):
+            store_calls.append(name)
+            return "999999" if name == "Unknown Game" else None
+
+        result = resolve_steam_appids(
+            ["Forza Horizon 4", "Crash Bandicoot™ N. Sane Trilogy", "Unknown Game"],
+            steam_token="tok",
+            steam_user_id="76561198000000000",
+            player_games_fetcher=fake_player,
+            store_search_fetcher=fake_store,
+        )
+        self.assertEqual(result, ["1293830", "731490", "999999"])
+        self.assertEqual(store_calls, ["Unknown Game"])
 
 
 if __name__ == "__main__":
