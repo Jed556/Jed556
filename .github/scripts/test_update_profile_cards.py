@@ -376,9 +376,13 @@ class ProfileCardTest(unittest.TestCase):
 
         result = _size_slices({
             "steam.svg": card(), "anilist.svg": card(), "music.svg": card(),
+            "anilist-characters.svg": card('<div class="characters"></div>'),
             "anilist-favorite-anime.svg": media("Short"),
             "anilist-reading.svg": media("A longer title " * 8),
         })
+        characters = ElementTree.fromstring(result["anilist-characters.svg"])
+        self.assertEqual(characters.get("height"), "116")
+        self.assertIn("padding-bottom: 16px", characters.findtext("style"))
         for name, expected in (("steam.svg", "76"), ("anilist.svg", "76"), ("music.svg", "60")):
             self.assertEqual(ElementTree.fromstring(result[name]).get("height"), expected)
         for name in ("anilist-favorite-anime.svg", "anilist-reading.svg"):
@@ -504,14 +508,35 @@ class ProfileCardTest(unittest.TestCase):
         )
         self.assertEqual(set(slices.keys()), set(expected_heights.keys()))
         for name, content in slices.items():
-            ElementTree.fromstring(content)
-            self.assertIn(f'height="{expected_heights[name]}"', content)
+            expected = expected_heights[name] + (2.5 if name == "music-track-3.svg" else 0)
+            self.assertEqual(float(ElementTree.fromstring(content).get("height")), expected)
         self.assertIn("From BitChord", slices["music.svg"])
         self.assertNotIn("Song One", slices["music.svg"])
         self.assertIn("<!-- music-url: https://music.youtube.com/watch?v=id%2D%2D1 -->", slices["music-track-1.svg"])
         self.assertIn("Song Two", slices["music-track-2.svg"])
         self.assertNotIn("Song One", slices["music-track-2.svg"])
         self.assertIn("Song Three", slices["music-track-3.svg"])
+
+    @patch("update_profile_cards._find_chrome_binary", return_value=None)
+    def test_music_keeps_equal_track_padding_and_extends_only_the_last_canvas(self, _chrome):
+        from xml.etree import ElementTree
+
+        track = (
+            '<div class="track"><div class="name">Song</div>'
+            '<div class="artist">Artist</div></div>'
+        )
+        for count in (1, 3):
+            with self.subTest(count=count):
+                card = (
+                    '<svg width="480" height="182"><foreignObject>'
+                    f'<div class="tracklist">{track * count}</div></foreignObject></svg>'
+                )
+                slices = split_music_card(card, url_resolver=lambda *_: ["https://example.org"] * count)
+                for index in range(1, count + 1):
+                    svg = ElementTree.fromstring(slices[f"music-track-{index}.svg"])
+                    self.assertEqual(svg.get("height"), "43.5" if index == count else "41")
+                    self.assertIn("padding: 3.5px 0", svg.findtext("style"))
+                    self.assertIn(".track { margin-bottom: 0; }", svg.findtext("style"))
 
     def test_ytm_history_matching_and_sapisid_hash(self):
         auth = _sapisid_hash("secret123", timestamp=1700000000)

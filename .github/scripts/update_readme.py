@@ -77,10 +77,15 @@ def render_socials(
         )
     if not links:
         return ""
-    # Keep a 28px line box as the percentage-sized icons shrink on mobile.
-    # Otherwise the text baseline shifts the row down by about 2px.
-    strut = f'<img align="absmiddle" src="{icon_base_url}/row-height.svg" alt="" />'
-    body = "".join(links) + strut
+    # A 28px minimum keeps the text baseline from shifting small icons down.
+    # At 0.29% width the same 1:28 spacer scales to 32px in a 395px column,
+    # centering the 20px marks with the same inset as the profile header.
+    spacer = f"{icon_base_url}/row-height.svg"
+    body = (
+        "".join(links)
+        + f'<img align="absmiddle" src="{spacer}" alt="" />'
+        + f'<img align="absmiddle" src="{spacer}" width="0.29%" alt="" />'
+    )
     return (
         '  <tr></tr>\n'
         '  <tr>\n'
@@ -158,9 +163,10 @@ def render_music(
 ) -> str:
     provider = (env.get("MUSIC_PROVIDER") or "youtube").strip().lower()
     header_url = html.escape(resolve_music_header_url(env), quote=True)
+    # Top alignment keeps the text baseline from adding space between images.
     lines = [
         f'      <a href="{header_url}">'
-        f'<img align="middle" src="{profile_base_url}/music.svg" width="100%" />'
+        f'<img align="top" src="{profile_base_url}/music.svg" width="100%" />'
         "</a>"
     ]
     if profile_dir.is_dir():
@@ -172,7 +178,7 @@ def render_music(
             url = html.escape(read_track_url(track_file, provider), quote=True)
             lines.append(
                 f'      <a href="{url}">'
-                f'<img align="middle" src="{profile_base_url}/{track_file.name}" width="100%" />'
+                f'<img align="top" src="{profile_base_url}/{track_file.name}" width="100%" />'
                 "</a>"
             )
     return "\n".join(lines)

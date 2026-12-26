@@ -62,8 +62,10 @@ STEAM_GAME_NAME = re.compile(r'<div class="about">\s*<div class="name">(.*?)</di
 STEAM_APPID_COMMENT = re.compile(r"<!--\s*steam-appid:\s*(\d+)\s*-->")
 SLICE_SPACING_CSS = "div.anilist { margin-top: 0; } .anilist h2 { margin-top: 4px; }"
 BITCHORD_URL = "https://bitchord.kushagrasingh.in/"
-MUSIC_SLICE_SPACING_CSS = ".tracklist { margin-top: 0; } .track { margin-bottom: 3px; }"
-MUSIC_LAST_TRACK_CSS = ".tracklist { margin-top: 0; } .track { margin-bottom: 0; }"
+# With the 2px added during measurement, each pair of covers is 9px apart.
+MUSIC_SLICE_SPACING_CSS = ".tracklist { margin-top: 0; padding: 3.5px 0; } .track { margin-bottom: 0; }"
+# Extend only the final canvas from 5.5px of clearance to the 8px above the avatar.
+MUSIC_BOTTOM_INSET = 2.5
 MUSIC_URL_COMMENT = re.compile(r"<!--\s*music-url:\s*(\S+)\s*-->")
 MUSIC_TRACKLIST_OPEN = re.compile(r'<div class="tracklist">')
 MUSIC_TRACK_OPEN = re.compile(r'<div class="track">')
@@ -119,7 +121,7 @@ WAKATIME_SUBHEADINGS = {
     "language activity": "Language Activity",
 }
 SUBHEADING = re.compile(r"<h3>(?P<space>\s*)(?P<label>[^<]+?)(?P<end>\s*)</h3>", re.DOTALL)
-ROOT_SVG_HEIGHT = re.compile(r'^(\s*<svg\b[^>]*\bheight=")(\d+)(")', re.DOTALL)
+ROOT_SVG_HEIGHT = re.compile(r'^(\s*<svg\b[^>]*\bheight=")(\d+(?:\.\d+)?)(")', re.DOTALL)
 MUSIC_TRACK = re.compile(r'<div class="track">')
 
 
@@ -129,7 +131,7 @@ def trim_music_height(content: str) -> str:
         return content
     target_height = 54 + 36 * track_count
     return ROOT_SVG_HEIGHT.sub(
-        lambda m: f"{m[1]}{min(int(m[2]), target_height)}{m[3]}",
+        lambda m: f"{m[1]}{min(float(m[2]), target_height):g}{m[3]}",
         content,
         count=1,
     )
@@ -361,11 +363,11 @@ def _estimate_slice_height(filename: str) -> int:
     if filename in ("anilist.svg", "steam.svg"):
         return 76
     if filename == "anilist-characters.svg":
-        return 100
+        return 116
     if filename == "music.svg":
         return 60
     if filename.startswith("music-track-"):
-        return 37
+        return 41
     if filename.startswith("steam-"):
         return 186
     return 122
@@ -443,15 +445,20 @@ def _measure_slice_heights(slices: dict[str, str]) -> dict[str, int]:
     return {name: _estimate_slice_height(name) for name in slices}
 
 
-def _set_root_svg_height(svg_content: str, height: int) -> str:
+def _set_root_svg_height(svg_content: str, height: float) -> str:
     return ROOT_SVG_HEIGHT.sub(lambda m: f"{m[1]}{height}{m[3]}", svg_content, count=1)
 
 
-def _size_slices(slices: dict[str, str], measure_heights=None) -> dict[str, str]:
+def _size_slices(
+    slices: dict[str, str], measure_heights=None, *, bottom_inset: float = 0,
+) -> dict[str, str]:
     styled = {}
     for filename, content in slices.items():
         css = SLICE_LINE_CSS
-        if filename.startswith("anilist-") and '<div class="about">' in content:
+        if filename == "anilist-characters.svg":
+            # Match the 20px below the final Steam achievement (4px already present).
+            css += "\n.anilist .characters { padding-bottom: 16px; }"
+        elif filename.startswith("anilist-") and '<div class="about">' in content:
             css += "\n" + MEDIA_LINE_CSS + "\n" + ANILIST_MEDIA_CSS
             # AniList descriptions may contain blank lines padded with spaces.
             content = re.sub(r"[ \t]+(?=\r?\n)", "", content)
@@ -470,9 +477,11 @@ def _size_slices(slices: dict[str, str], measure_heights=None) -> dict[str, str]
         styled[filename] = content.replace("<foreignObject", f"<style>{css}</style>\n    <foreignObject", 1)
 
     heights = (measure_heights or _measure_slice_heights)(styled)
+    last = next(reversed(styled), None)
     result = {}
     for filename, content in styled.items():
-        sized = _set_root_svg_height(content, int(heights[filename]))
+        height = heights[filename] + (bottom_inset if filename == last else 0)
+        sized = _set_root_svg_height(content, height)
         ElementTree.fromstring(sized)
         result[filename] = sized
     return result
@@ -778,12 +787,10 @@ def split_music_card(
     slices: dict[str, str] = {"music.svg": header_content}
     for idx, ((block, _title, _artist), url) in enumerate(zip(tracks, urls), start=1):
         filename = f"music-track-{idx}.svg"
-        is_last = idx == len(tracks)
-        slice_css = MUSIC_LAST_TRACK_CSS if is_last else MUSIC_SLICE_SPACING_CSS
         safe_url = url.replace("--", "%2D%2D")
         slices[filename] = (
             f"{svg_open}{defs_part}{styles_part}\n"
-            f"    <style>{slice_css}</style>\n"
+            f"    <style>{MUSIC_SLICE_SPACING_CSS}</style>\n"
             f"    <!-- music-url: {safe_url} -->\n"
             '    <foreignObject x="0" y="0" width="100%" height="100%">\n'
             '        <div xmlns="http://www.w3.org/1999/xhtml" '
@@ -803,7 +810,7 @@ def split_music_card(
             "</svg>\n"
         )
 
-    return _size_slices(slices, measure_heights)
+    return _size_slices(slices, measure_heights, bottom_inset=MUSIC_BOTTOM_INSET)
 
 
 def _norm_steam_name(text: str) -> str:

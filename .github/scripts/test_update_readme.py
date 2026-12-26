@@ -93,7 +93,7 @@ class ReadmeUpdateTest(unittest.TestCase):
         self.assertEqual(rendered.count("<br />"), 0)
         self.assertEqual(rendered.count("<a "), 7)
         self.assertNotIn('<img align="left"', rendered)
-        self.assertEqual(rendered.count('/row-height.svg'), 1)
+        self.assertEqual(rendered.count('/row-height.svg'), 2)
         spacer = ElementTree.parse(SOCIAL_ICONS / "row-height.svg").getroot()
         self.assertEqual((spacer.get("width"), spacer.get("height")), ("1", "28"))
         self.assertNotIn("&nbsp;", rendered)
@@ -115,7 +115,8 @@ class ReadmeUpdateTest(unittest.TestCase):
             '    <td valign="middle" align="left">\n'
             f'      <a href="https://www.youtube.com/@556jed">'
             f'<img align="absmiddle" src="{ICON_BASE_URL}/youtube.svg" width="8%" alt="YouTube" /></a>'
-            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" alt="" />\n'
+            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" alt="" />'
+            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" width="0.29%" alt="" />\n'
             '    </td>\n'
             '  </tr>',
         )
@@ -281,7 +282,7 @@ class ReadmeUpdateTest(unittest.TestCase):
                 profile_dir=pdir,
             )
             self.assertNotIn('align="left"', rendered)
-            self.assertEqual(rendered.count('<img align="middle" '), 4)
+            self.assertEqual(rendered.count('<img align="top" '), 4)
             self.assertEqual(rendered.count('width="100%"'), 4)
             self.assertEqual(rendered.count("<br />"), 0)
             self.assertIn(f'href="{BITCHORD_URL}"', rendered)
