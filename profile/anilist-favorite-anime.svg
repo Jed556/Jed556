@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="122" class="">
+    <defs>
+        <style/>
+    </defs>
+    <style>@keyframes animation-gauge{0%{stroke-dasharray:0 329}}@keyframes animation-rainbow{0%,to{color:#7f00ff;fill:#7f00ff}14%{color:#a933ff;fill:#a933ff}29%{color:#007fff;fill:#007fff}43%{color:#00ff7f;fill:#00ff7f}57%{color:#ff0;fill:#ff0}71%{color:#ff7f00;fill:#ff7f00}86%{color:red;fill:red}}svg{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;font-size:14px;color:#777}h1,h2,h3{margin:8px 0 2px;padding:0;color:#0366d6}h1{font-size:20px;font-weight:700}h2,h3{font-weight:400}h1 svg,h2 svg,h3 svg{fill:currentColor}h2{font-size:16px}h3{font-size:14px}section&gt;.field{margin-left:5px;margin-right:5px}.field{display:flex;align-items:center;margin-bottom:2px;white-space:nowrap}.field svg{margin:0 8px;fill:#959da5;flex-shrink:0}.row{display:flex;flex-wrap:wrap}.row section{flex:1 1 0}#metrics-end,.fill-width{width:100%}.margin-bottom{margin-bottom:16px}.people{padding:0 10px}.anilist{display:flex;flex-direction:column;align-items:flex-start;margin-left:28px;margin-top:4px}.anilist .media{display:flex;margin-bottom:4px;width:450px}.anilist .media img{margin:0 10px;border-radius:7px}.anilist .media .about{flex-grow:1}.anilist .media .name{display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:14px;color:#58a6ff}.anilist .media .infos{font-size:12px;color:#666}.anilist .media .infos&gt;div,.steam .media .infos&gt;div{display:inline-flex;align-items:center;margin-right:16px}.anilist .media .infos svg,.steam .media .infos svg{fill:currentColor;height:12px;width:12px;margin:0 4px 0 0}.anilist .media .description{overflow:hidden;text-overflow:ellipsis;display:block;width:380px;max-height:38px;font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.anilist .characters{display:flex;flex-wrap:wrap}.anilist .characters img{margin:2px;border-radius:7px}.steam .games{margin-left:28px}.steam .media{display:flex;margin-bottom:4px;width:450px}.steam .media img{margin:0 10px;border-radius:7px}.steam .media&gt;img{height:32px;width:32px}.steam .media .about{flex-grow:1}.steam .media .name{display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:14px;color:#58a6ff}.steam .media .infos{font-size:12px;color:#666;align-items:center}.steam .media .achievement img{height:22px;width:22px;margin-right:6px}.steam .media .achievement .name,.steam .media .infos{display:flex;justify-content:space-between}.steam .media .achievement .name&gt;div:first-child{max-width:280px}.steam .media .achievement .description{overflow:hidden;text-overflow:ellipsis;display:block;width:344px;max-height:38px;font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.achievement{display:flex;margin:4px 0}:root{--color-calendar-graph-day-bg:#ebedf0;--color-calendar-graph-day-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-bg:#9be9a8;--color-calendar-graph-day-L2-bg:#40c463;--color-calendar-graph-day-L3-bg:#30a14e;--color-calendar-graph-day-L4-bg:#216e39;--color-calendar-halloween-graph-day-L1-bg:#ffee4a;--color-calendar-halloween-graph-day-L2-bg:#ffc501;--color-calendar-halloween-graph-day-L3-bg:#fe9600;--color-calendar-halloween-graph-day-L4-bg:#03001c;--color-calendar-winter-graph-day-L1-bg:#0a3069;--color-calendar-winter-graph-day-L2-bg:#0969da;--color-calendar-winter-graph-day-L3-bg:#54aeff;--color-calendar-winter-graph-day-L4-bg:#b6e3ff;--color-calendar-graph-day-L4-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L3-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L2-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-border:rgba(27,31,35,0.06)}</style>
+    <style>h1, h2, h3 { color: #959da5; font-weight: 700; }
+.items-wrapper .media .name { color: #959da5; font-weight: 400; }
+.steam .games, div.anilist { margin-left: 5px; margin-right: 16px; }
+.games h2, .anilist h2 { margin-bottom: 8px; }
+.items-wrapper .medias, .items-wrapper .media { width: 100%; }
+.items-wrapper .media img { margin-left: 8px; flex-shrink: 0; }
+.items-wrapper .media .about { min-width: 0; }
+.anilist .media .description, .steam .media .achievement .description { width: auto; }
+.anilist .media .name {
+ line-height: 16px;
+ margin-bottom: 2px;
+}
+.anilist .characters {
+ align-self: stretch;
+ justify-content: space-between;
+ margin: 0 -2px 0 6px;
+}
+.anilist .characters img {
+ width: 40px;
+ height: 60px;
+ object-fit: cover;
+}</style>
+    <style>div.anilist { margin-top: 0; } .anilist h2 { margin-top: 4px; }</style>
+    <style>h2.field { line-height: 22px; }
+div.field { display: block; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.field svg { float: left; margin-top: 1.5px; }
+.fill-width div.field { letter-spacing: -0.15px; }
+.row section { min-width: 0; }
+.items-wrapper .media .name, .media .infos, .media .description { line-height: 16px; }
+.media .name, .media .description { overflow-wrap: anywhere; }
+.anilist .media { height: 82px; }
+.anilist .media img { height: 100%; width: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.anilist .media .about { display: flex; flex-direction: column; }
+.anilist .media .name {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    flex: none; overflow: hidden; margin-bottom: 2px;
+}
+.anilist .media .infos { display: flex; flex: none; white-space: nowrap; overflow: hidden; }
+.anilist .summary { flex: 1; container-type: size; overflow: hidden; }
+@container (max-height: 16px) {
+    .anilist .media .description { -webkit-line-clamp: 1; }
+}</style>
+    <foreignObject x="0" y="0" width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">
+            <section>
+                <div class="row fill-width">
+                    <section>
+                        <div class="anilist">
+                            <h2 class="field">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                    <path fill-rule="evenodd" d="M16 3.75a.75.75 0 00-1.136-.643L11 5.425V4.75A1.75 1.75 0 009.25 3h-7.5A1.75 1.75 0 000 4.75v6.5C0 12.216.784 13 1.75 13h7.5A1.75 1.75 0 0011 11.25v-.675l3.864 2.318A.75.75 0 0016 12.25v-8.5zm-5 5.075l3.5 2.1v-5.85l-3.5 2.1v1.65zM9.5 6.75v-2a.25.25 0 00-.25-.25h-7.5a.25.25 0 00-.25.25v6.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-4.5z"/>
+                                </svg>
+                                Favorite Anime
+                            </h2>
+                            <div class="medias largeable-flex-wrap">
+                                <div class="media largeable-width-half">
+                                    <img src="data:image/jpg;base64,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" width="48" height="72" alt="" />
+                                    <div class="about">
+                                        <div class="name">Akame ga Kill!</div>
+                                        <div class="infos">
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M16 3.75a.75.75 0 00-1.136-.643L11 5.425V4.75A1.75 1.75 0 009.25 3h-7.5A1.75 1.75 0 000 4.75v6.5C0 12.216.784 13 1.75 13h7.5A1.75 1.75 0 0011 11.25v-.675l3.864 2.318A.75.75 0 0016 12.25v-8.5zm-5 5.075l3.5 2.1v-5.85l-3.5 2.1v1.65zM9.5 6.75v-2a.25.25 0 00-.25-.25h-7.5a.25.25 0 00-.25.25v6.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-4.5z"/>
+                                                </svg>
+                                                Anime
+                                            </div>
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M4.75 0a.75.75 0 01.75.75V2h5V.75a.75.75 0 011.5 0V2h1.25c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0113.25 16H2.75A1.75 1.75 0 011 14.25V3.75C1 2.784 1.784 2 2.75 2H4V.75A.75.75 0 014.75 0zm0 3.5h8.5a.25.25 0 01.25.25V6h-11V3.75a.25.25 0 01.25-.25h2zm-2.25 4v6.75c0 .138.112.25.25.25h10.5a.25.25 0 00.25-.25V7.5h-11z"/>
+                                                </svg>
+                                                2014
+                                            </div>
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M8.834.066C7.494-.087 6.5 1.048 6.5 2.25v.5c0 1.329-.647 2.124-1.318 2.614-.328.24-.66.403-.918.508A1.75 1.75 0 002.75 5h-1A1.75 1.75 0 000 6.75v7.5C0 15.216.784 16 1.75 16h1a1.75 1.75 0 001.662-1.201c.525.075 1.067.229 1.725.415.152.043.31.088.475.133 1.154.32 2.54.653 4.388.653 1.706 0 2.97-.153 3.722-1.14.353-.463.537-1.042.668-1.672.118-.56.208-1.243.313-2.033l.04-.306c.25-1.869.265-3.318-.188-4.316a2.418 2.418 0 00-1.137-1.2C13.924 5.085 13.353 5 12.75 5h-1.422l.015-.113c.07-.518.157-1.17.157-1.637 0-.922-.151-1.719-.656-2.3-.51-.589-1.247-.797-2.01-.884zM4.5 13.3c.705.088 1.39.284 2.072.478l.441.125c1.096.305 2.334.598 3.987.598 1.794 0 2.28-.223 2.528-.549.147-.193.276-.505.394-1.07.105-.502.188-1.124.295-1.93l.04-.3c.25-1.882.189-2.933-.068-3.497a.922.922 0 00-.442-.48c-.208-.104-.52-.174-.997-.174H11c-.686 0-1.295-.577-1.206-1.336.023-.192.05-.39.076-.586.065-.488.13-.97.13-1.328 0-.809-.144-1.15-.288-1.316-.137-.158-.402-.304-1.048-.378C8.357 1.521 8 1.793 8 2.25v.5c0 1.922-.978 3.128-1.933 3.825a5.861 5.861 0 01-1.567.81V13.3zM2.75 6.5a.25.25 0 01.25.25v7.5a.25.25 0 01-.25.25h-1a.25.25 0 01-.25-.25v-7.5a.25.25 0 01.25-.25h1z"/>
+                                                </svg>
+                                                73%
+                                            </div>
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM0 8a8 8 0 1116 0A8 8 0 010 8zm6.5-.25A.75.75 0 017.25 7h1a.75.75 0 01.75.75v2.75h.25a.75.75 0 010 1.5h-2a.75.75 0 010-1.5h.25v-2h-.25a.75.75 0 01-.75-.75zM8 6a1 1 0 100-2 1 1 0 000 2z"/>
+                                                </svg>
+                                                24 episodes
+                                            </div>
+                                        </div>
+                                        <div class="infos">
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M2.5 7.775V2.75a.25.25 0 01.25-.25h5.025a.25.25 0 01.177.073l6.25 6.25a.25.25 0 010 .354l-5.025 5.025a.25.25 0 01-.354 0l-6.25-6.25a.25.25 0 01-.073-.177zm-1.5 0V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 010 2.474l-5.026 5.026a1.75 1.75 0 01-2.474 0l-6.25-6.25A1.75 1.75 0 011 7.775zM6 5a1 1 0 100 2 1 1 0 000-2z"/>
+                                                </svg>
+                                                Action, Adventure, Drama, Fantasy, Horror, Psychological, Thriller
+                                            </div>
+                                        </div>
+                                        <div class="summary"><div class="description">In a land where corruption rules and a ruthless Prime Minister has turned the puppet Emperor's armies of soldiers, assassins and secret police against the people, only one force dares to stand against them: Night Raid, an elite team of relentless killers, each equipped with an Imperial Arm - legendary weapons with unique and incredible powers created in the distant past.
+
+Rescued from a fate worse than death by Night Raid, young Tatsumi is offered the chance to join their lethal ranks… but it's a deadly choice, as few can master an Imperial Arm and even fewer survive when two Arms go against each other in combat. The battle is on, and only the strongest will make it out alive.
+
+(Source: Sentai Filmworks)</div></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>
+    </foreignObject>
+</svg>

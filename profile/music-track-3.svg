@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="43.5" class="">
+    <defs>
+        <style/>
+    </defs>
+    <style>@keyframes animation-gauge{0%{stroke-dasharray:0 329}}@keyframes animation-rainbow{0%,to{color:#7f00ff;fill:#7f00ff}14%{color:#a933ff;fill:#a933ff}29%{color:#007fff;fill:#007fff}43%{color:#00ff7f;fill:#00ff7f}57%{color:#ff0;fill:#ff0}71%{color:#ff7f00;fill:#ff7f00}86%{color:red;fill:red}}svg{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;font-size:14px;color:#777}h1,h2,h3{margin:8px 0 2px;padding:0;color:#0366d6}h1{font-size:20px;font-weight:700}h2,h3{font-weight:400}h1 svg,h2 svg,h3 svg{fill:currentColor}h2{font-size:16px}h3{font-size:14px}section&gt;.field{margin-left:5px;margin-right:5px}.field{display:flex;align-items:center;margin-bottom:2px;white-space:nowrap}.field svg{margin:0 8px;fill:#959da5;flex-shrink:0}.row{display:flex;flex-wrap:wrap}.row section{flex:1 1 0}#metrics-end,.fill-width{width:100%}.tracklist{display:flex;flex-direction:column;align-items:flex-start;margin-left:28px;margin-top:4px;width:100%}.track{display:flex;align-items:center;justify-content:center;margin-bottom:4px}.track img{margin:0 10px;border-radius:7px;flex-shrink:0}.track .artist,.track .name{width:387px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track .name{font-size:14px;line-height:14px;height:14px;font-weight:600}.track .artist{font-size:12px;color:#666}.track .infos{flex-grow:1}:root{--color-calendar-graph-day-bg:#ebedf0;--color-calendar-graph-day-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-bg:#9be9a8;--color-calendar-graph-day-L2-bg:#40c463;--color-calendar-graph-day-L3-bg:#30a14e;--color-calendar-graph-day-L4-bg:#216e39;--color-calendar-halloween-graph-day-L1-bg:#ffee4a;--color-calendar-halloween-graph-day-L2-bg:#ffc501;--color-calendar-halloween-graph-day-L3-bg:#fe9600;--color-calendar-halloween-graph-day-L4-bg:#03001c;--color-calendar-winter-graph-day-L1-bg:#0a3069;--color-calendar-winter-graph-day-L2-bg:#0969da;--color-calendar-winter-graph-day-L3-bg:#54aeff;--color-calendar-winter-graph-day-L4-bg:#b6e3ff;--color-calendar-graph-day-L4-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L3-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L2-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-border:rgba(27,31,35,0.06)}</style>
+    <style>h1, h2, h3 { color: #959da5; font-weight: 700; }
+.row section, .track .infos { min-width: 0; }
+.tracklist {
+ margin-left: 13px;
+ margin-right: 16px;
+ width: auto;
+ align-items: stretch;
+}
+.track img { margin-left: 0; }
+.track .name, .track .artist { width: auto; }</style>
+    <style>.tracklist { margin-top: 0; padding: 3.5px 0; } .track { margin-bottom: 0; }</style>
+    <!-- music-url: https://music.youtube.com/watch?v=Y6Ybz_yjQ6U -->
+    <style>h2.field { line-height: 22px; }
+div.field { display: block; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.field svg { float: left; margin-top: 1.5px; }
+.fill-width div.field { letter-spacing: -0.15px; }
+.row section { min-width: 0; }
+.track .name { height: auto; line-height: 18px; }
+.track .artist { line-height: 14px; }</style>
+    <foreignObject x="0" y="0" width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">
+            <section>
+                <div class="row fill-width">
+                    <section>
+                        <div class="tracklist">
+                            <div class="track">
+                                <img src="data:image/jpg;base64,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" width="32" height="32" alt="" />
+                                <div class="infos">
+                                    <div class="name">褪せたハナミドリ</div>
+                                    <div class="artist">星街すいせい</div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>
+    </foreignObject>
+</svg>
