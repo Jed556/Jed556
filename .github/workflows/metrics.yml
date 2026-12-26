@@ -17,13 +17,17 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: "Comma-separated list of targets to execute (user,repositories,gists,languages,wakatime,streak,anilist,steam,music,new_game,all)"
+        description: "Comma-separated list of targets to execute (user,repositories,gists,languages,wakatime,streak,anilist,steam,music,readme,new_game,all)"
         required: true
         default: "all"
   push:
     branches: ["Jed"]
     paths:
       - .github/workflows/metrics.yml
+      - .github/scripts/*.py
+      - .github/icons/*.svg
+      - .github/icons/socials/*.svg
+      - .github/templates/README.md
 
 concurrency:
   group: profile-${{ github.workflow }}-${{ github.ref }}
@@ -32,17 +36,53 @@ concurrency:
 jobs:
 
   Metrics:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'user') || contains(inputs.run, 'repositories') || contains(inputs.run, 'languages') || contains(inputs.run, 'wakatime') || contains(inputs.run, 'streak') || contains(inputs.run, 'anilist') || contains(inputs.run, 'steam') || contains(inputs.run, 'music') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'user') || contains(inputs.run, 'repositories') || contains(inputs.run, 'languages') || contains(inputs.run, 'wakatime') || contains(inputs.run, 'streak') || contains(inputs.run, 'anilist') || contains(inputs.run, 'steam') || contains(inputs.run, 'music') || contains(inputs.run, 'readme') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      PROFILE_TITLE_CSS: "h1, h2, h3 { color: #959da5; font-weight: 700; }"
+      PROFILE_MEDIA_CSS: |-
+        .items-wrapper .media .name { color: #959da5; font-weight: 400; }
+        .steam .games, div.anilist { margin-left: 5px; margin-right: 16px; }
+        .games h2, .anilist h2 { margin-bottom: 8px; }
+        .items-wrapper .medias, .items-wrapper .media { width: 100%; }
+        .items-wrapper .media img { margin-left: 8px; flex-shrink: 0; }
+        .items-wrapper .media .about { min-width: 0; }
+        .anilist .media .description, .steam .media .achievement .description { width: auto; }
     steps:
       - name: User
+        id: user
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'user')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
         uses: lowlighter/metrics@latest
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           filename: profile/user.svg
+          extras_css: |
+            ${{ env.PROFILE_TITLE_CSS }}
+            h1.field {
+              margin-bottom: 6px;
+            }
+            h1.field .avatar {
+              width: 44px;
+              height: 44px;
+              margin: 0 10px 0 8px;
+              flex-shrink: 0;
+              object-fit: cover;
+            }
+            .user-identity {
+              display: flex;
+              flex-direction: column;
+              line-height: 22px;
+            }
+            .user-name {
+              color: #777;
+              font-size: 14px;
+              font-weight: 700;
+              line-height: 18px;
+              margin-top: 2px;
+            }
+          output_action: none
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -51,11 +91,14 @@ jobs:
           config_timezone: Asia/Manila
 
       - name: Repositories
+        id: repositories
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'repositories')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
         uses: lowlighter/metrics@latest
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           filename: profile/repositories.svg
+          extras_css: ${{ env.PROFILE_TITLE_CSS }}
+          output_action: none
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -69,6 +112,7 @@ jobs:
         uses: lowlighter/metrics@latest
         with:
           filename: profile/gists.svg
+          extras_css: ${{ env.PROFILE_TITLE_CSS }}
           token: ${{ secrets.METRICS_TOKEN }}
           plugins_errors_fatal: yes
           base: ""
@@ -80,6 +124,7 @@ jobs:
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           filename: profile/languages.svg
+          extras_css: ${{ env.PROFILE_TITLE_CSS }}
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -104,11 +149,14 @@ jobs:
           plugin_languages_threshold: 0%
 
       - name: WakaTime
+        id: wakatime
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'wakatime')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
         uses: lowlighter/metrics@latest
         with:
           token: NOT_NEEDED
           filename: profile/wakatime.svg
+          extras_css: ${{ env.PROFILE_TITLE_CSS }}
+          output_action: none
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -161,11 +209,13 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: AniList
+        id: anilist
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'anilist')) && (github.event_name != 'schedule' || github.event.schedule == '0 * * * *') }}
         uses: lowlighter/metrics@latest
         with:
           token: NOT_NEEDED
           filename: profile/anilist.svg
+          output_action: none
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -180,19 +230,26 @@ jobs:
 
           # STYLE
           extras_css: |
-            div.anilist {
-              margin-left: 16px !important;
+            ${{ env.PROFILE_TITLE_CSS }}
+            ${{ env.PROFILE_MEDIA_CSS }}
+            .anilist .media .name {
+              line-height: 16px;
+              margin-bottom: 2px;
             }
-            div.anilist h2 {
-              margin-bottom: 8px !important;
+            .anilist .characters {
+              align-self: stretch;
+              justify-content: space-between;
+              margin: 0 -2px 0 6px;
             }
 
       - name: Steam
+        id: steam
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'steam')) && (github.event_name != 'schedule' || github.event.schedule == '0 * * * *') }}
         uses: lowlighter/metrics@latest
         with:
           token: NOT_NEEDED
           filename: profile/steam.svg
+          output_action: none
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -208,19 +265,39 @@ jobs:
 
           # STYLE
           extras_css: |
-            div.games {
-              margin-left: 16px !important;
+            ${{ env.PROFILE_TITLE_CSS }}
+            ${{ env.PROFILE_MEDIA_CSS }}
+            .steam .media .achievement img {
+              margin-left: 0;
             }
-            div.games h2 {
-              margin-bottom: 8px !important;
+            .steam .media .achievement:has(.ellipsis) {
+              display: none;
+            }
+            .steam .media .achievement img + div {
+              flex: 1;
+              min-width: 0;
+              margin-right: 14px;
             }
 
       - name: Music
+        id: music
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'music')) && (github.event_name != 'schedule' || github.event.schedule == '*/10 * * * *') && (vars.MUSIC_PROVIDER == 'spotify' || vars.MUSIC_PROVIDER == 'youtube' || vars.MUSIC_PROVIDER == 'lastfm' || vars.MUSIC_PROVIDER == 'apple') }}
         uses: lowlighter/metrics@latest
         with:
           token: NOT_NEEDED
           filename: profile/music.svg
+          extras_css: |
+            ${{ env.PROFILE_TITLE_CSS }}
+            .row section, .track .infos { min-width: 0; }
+            .tracklist {
+              margin-left: 13px;
+              margin-right: 16px;
+              width: auto;
+              align-items: stretch;
+            }
+            .track img { margin-left: 0; }
+            .track .name, .track .artist { width: auto; }
+          output_action: none
           plugins_errors_fatal: yes
 
           # OPTIONS
@@ -234,6 +311,55 @@ jobs:
           plugin_music_time_range: short
           plugin_music_top_type: tracks
           plugin_music_token: ${{ vars.MUSIC_PROVIDER == 'spotify' && format('{0},{1},{2}', secrets.SPOTIFY_CLIENT_ID, secrets.SPOTIFY_CLIENT_SECRET, secrets.SPOTIFY_REFRESH_TOKEN) || vars.MUSIC_PROVIDER == 'youtube' && secrets.YOUTUBE_MUSIC_TOKEN || vars.MUSIC_PROVIDER == 'lastfm' && secrets.LASTFM_TOKEN || vars.MUSIC_PROVIDER == 'apple' && secrets.APPLE_MUSIC_TOKEN || '' }}
+
+      - name: Check out the latest profile after rendering
+        id: cards
+        if: >-
+          !cancelled() && (steps.user.outcome == 'success' ||
+          steps.repositories.outcome == 'success' ||
+          steps.wakatime.outcome == 'success' || steps.anilist.outcome == 'success' ||
+          steps.steam.outcome == 'success' || steps.music.outcome == 'success' ||
+          ((github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'readme')) &&
+          (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *')))
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          path: profile-cards
+
+      - name: Validate repository metrics and apply profile icons
+        if: ${{ !cancelled() && steps.cards.outcome == 'success' }}
+        working-directory: profile-cards
+        env:
+          # 1 or true shows BitChord. 0, false or unset keeps the provider.
+          MUSIC_SHOW_BITCHORD: ${{ vars.MUSIC_SHOW_BITCHORD }}
+          UPDATE_README: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'readme')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
+          SOCIAL_WEBSITE: ${{ vars.SOCIAL_WEBSITE }}
+          SOCIAL_LINKEDIN: ${{ vars.SOCIAL_LINKEDIN }}
+          SOCIAL_DISCORD: ${{ vars.SOCIAL_DISCORD }}
+          SOCIAL_X: ${{ vars.SOCIAL_X }}
+          SOCIAL_INSTAGRAM: ${{ vars.SOCIAL_INSTAGRAM }}
+          SOCIAL_TIKTOK: ${{ vars.SOCIAL_TIKTOK }}
+          SOCIAL_YOUTUBE: ${{ vars.SOCIAL_YOUTUBE }}
+          SOCIAL_EMAIL: ${{ vars.SOCIAL_EMAIL }}
+          SOCIAL_FACEBOOK: ${{ vars.SOCIAL_FACEBOOK }}
+          SOCIAL_TELEGRAM: ${{ vars.SOCIAL_TELEGRAM }}
+          SOCIAL_VIBER: ${{ vars.SOCIAL_VIBER }}
+          SOCIAL_WHATSAPP: ${{ vars.SOCIAL_WHATSAPP }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update_profile_cards.py /metrics_renders/profile
+          if [ "${UPDATE_README}" = "true" ]; then
+            python3 .github/scripts/update_readme.py
+          fi
+          if git diff --quiet -- profile README.md; then
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update profile cards" -- profile README.md
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
   New_Game:
     needs: [Metrics]
@@ -283,7 +409,7 @@ jobs:
 
           BRANCH="${GITHUB_REF_NAME}"
           shopt -s nullglob
-          FILES=(profile/*)
+          FILES=(profile/* README.md)
 
           TMP_DIR="$(mktemp -d)"
           for file in "${FILES[@]}"; do
@@ -293,7 +419,7 @@ jobs:
             fi
           done
 
-          INDEX_FILTER_CMD='git rm -r --cached --ignore-unmatch -- profile/*'
+          INDEX_FILTER_CMD='git rm -r --cached --ignore-unmatch -- profile/* README.md'
 
           git filter-branch -f --prune-empty --index-filter "$INDEX_FILTER_CMD" -- "$BRANCH"
 
