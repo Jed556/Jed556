@@ -22,15 +22,15 @@
       </a>
       <br />
       <a href="#">
-        <img src="{{ASSET_BASE_URL}}/profile/streak.svg" alt="Streak" width="100%" />
+        <img align="top" src="{{ASSET_BASE_URL}}/profile/streak.svg" alt="Streak" width="100%" />
       </a>
       <a href="#">
-        <img src="{{ASSET_BASE_URL}}/profile/game.gif" width="100%" />
+        <img align="top" src="{{ASSET_BASE_URL}}/profile/game.gif" width="100%" />
       </a>
     </td>
     <td width="50%" valign="top"{{RIGHT_ROWSPAN}}>
       <a href="https://anilist.co/user/{{ANILIST_USER}}">
-        <img src="{{ASSET_BASE_URL}}/profile/anilist.svg" width="100%" />
+        <img align="top" src="{{ASSET_BASE_URL}}/profile/anilist.svg" width="100%" />
       </a>
       <a href="https://anilist.co/user/{{ANILIST_USER}}/favorites">
         <img src="{{ASSET_BASE_URL}}/profile/anilist-favorite-anime.svg" width="100%" />

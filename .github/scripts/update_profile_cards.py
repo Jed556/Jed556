@@ -18,7 +18,7 @@ from urllib.parse import quote, quote_plus
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
-from update_repository_card import update_card as update_repository_card
+from update_repository_card import validated_card
 
 
 # BitChord's logo-mark.svg and the Steam, AniList and WakaTime marks from
@@ -55,8 +55,18 @@ STEAM_SLICES = {
     "most played": "steam-most-played.svg",
     "recently played": "steam-recently-played.svg",
 }
+# At the native 480px width, leave 24px from the last icon to the next
+# section's heading icon. The README adds the same line break in both columns.
+SECTION_GAP = 24
+# Right headings start 11px down. The last character and achievement already
+# have 4px and 6px of clearance respectively, including the measurement inset.
+CHARACTER_PADDING = SECTION_GAP - 11 - 4
+STEAM_PADDING = SECTION_GAP - 11 - 6
+# Top-aligned headers keep the heading in place when a phone's text line
+# is taller than the image. Put the desktop baseline space inside the SVG.
+HEADER_PADDING = 7
 STEAM_SLICE_SPACING_CSS = ".steam .games h2 { margin-top: 0; } .steam .media { margin-bottom: 0; }"
-STEAM_LAST_SLICE_CSS = ".steam .games h2 { margin-top: 0; } .steam .media { margin-bottom: 0; } .steam .games { padding-bottom: 14px; }"
+STEAM_LAST_SLICE_CSS = STEAM_SLICE_SPACING_CSS + f" .steam .games {{ padding-bottom: {STEAM_PADDING}px; }}"
 STEAM_GAMES_OPEN = re.compile(r'<div class="games">')
 STEAM_GAME_NAME = re.compile(r'<div class="about">\s*<div class="name">(.*?)</div>', re.DOTALL)
 STEAM_APPID_COMMENT = re.compile(r"<!--\s*steam-appid:\s*(\d+)\s*-->")
@@ -361,9 +371,9 @@ MUSIC_LINE_CSS = """.track .name { height: auto; line-height: 18px; }
 
 def _estimate_slice_height(filename: str) -> int:
     if filename in ("anilist.svg", "steam.svg"):
-        return 76
+        return 76 + HEADER_PADDING
     if filename == "anilist-characters.svg":
-        return 116
+        return 100 + CHARACTER_PADDING
     if filename == "music.svg":
         return 60
     if filename.startswith("music-track-"):
@@ -373,10 +383,10 @@ def _estimate_slice_height(filename: str) -> int:
     return 122
 
 
-def _measure_slice_heights(slices: dict[str, str]) -> dict[str, int]:
+def _measure_card_heights(slices: dict[str, str]) -> dict[str, int]:
     chrome = _find_chrome_binary()
     if not chrome:
-        return {name: _estimate_slice_height(name) for name in slices}
+        return {}
 
     # Parse the actual SVG, including its XHTML, with a separate style scope per
     # image. Rewriting svg selectors for HTML also changes nested icon sizing.
@@ -435,14 +445,16 @@ def _measure_slice_heights(slices: dict[str, str]) -> dict[str, int]:
             match = re.search(r"SLICE_HEIGHTS=(\{[^<]+\})", proc.stdout)
             if match:
                 parsed = json.loads(match.group(1))
-                return {
-                    name: int(parsed.get(name) or _estimate_slice_height(name))
-                    for name in slices
-                }
+                return {name: int(height) for name, height in parsed.items() if height}
     except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
         pass
 
-    return {name: _estimate_slice_height(name) for name in slices}
+    return {}
+
+
+def _measure_slice_heights(slices: dict[str, str]) -> dict[str, int]:
+    measured = _measure_card_heights(slices)
+    return {name: measured.get(name, _estimate_slice_height(name)) for name in slices}
 
 
 def _set_root_svg_height(svg_content: str, height: float) -> str:
@@ -455,9 +467,10 @@ def _size_slices(
     styled = {}
     for filename, content in slices.items():
         css = SLICE_LINE_CSS
-        if filename == "anilist-characters.svg":
-            # Match the 20px below the final Steam achievement (4px already present).
-            css += "\n.anilist .characters { padding-bottom: 16px; }"
+        if filename in ("anilist.svg", "steam.svg"):
+            css += f"\n.items-wrapper {{ padding-bottom: {HEADER_PADDING}px; }}"
+        elif filename == "anilist-characters.svg":
+            css += f"\n.anilist .characters {{ padding-bottom: {CHARACTER_PADDING}px; }}"
         elif filename.startswith("anilist-") and '<div class="about">' in content:
             css += "\n" + MEDIA_LINE_CSS + "\n" + ANILIST_MEDIA_CSS
             # AniList descriptions may contain blank lines padded with spaces.
@@ -1071,6 +1084,38 @@ def split_steam_card(
     return _size_slices(slices, measure_heights)
 
 
+def _update_overview(renders: Path, profile: Path, login: str, include_repositories: bool) -> None:
+    cards = {}
+    for name in ("user", "repositories", "gists", "languages"):
+        rendered = renders / f"{name}.svg"
+        if not rendered.is_file() or (name == "repositories" and not include_repositories):
+            continue
+        if name == "repositories":
+            valid = validated_card(rendered)
+            if valid is not None:
+                cards[rendered.name] = valid.decode("utf-8")
+            continue
+        try:
+            content = rendered.read_text(encoding="utf-8")
+            if name == "user":
+                content = user_card(content, login)
+            ElementTree.fromstring(content)
+            cards[rendered.name] = content
+        except (ValueError, ElementTree.ParseError) as error:
+            print(f"::warning::Keeping the previous {name} card. {error}")
+
+    if not cards:
+        return
+    # The left heading and final field contribute 10.5px and 1.5px around
+    # their icons. The measured height includes 2px of margin and 2px of inset.
+    extra = SECTION_GAP - 12 - 4
+    heights = _measure_card_heights(cards)
+    for filename, content in cards.items():
+        if filename in heights:
+            content = _set_root_svg_height(content, heights[filename] + extra)
+        (profile / filename).write_text(content, encoding="utf-8", newline="\n")
+
+
 def update_cards(
     renders: Path,
     profile: Path,
@@ -1083,19 +1128,7 @@ def update_cards(
     steam_user_id: str = "",
 ) -> None:
     # Scheduled and manual runs only render the requested subset of cards.
-    user = renders / "user.svg"
-    if user.is_file():
-        try:
-            content = user_card(user.read_text(encoding="utf-8"), login)
-            ElementTree.fromstring(content)
-        except (ValueError, ElementTree.ParseError) as error:
-            print(f"::warning::Keeping the previous user card. {error}")
-        else:
-            (profile / user.name).write_text(content, encoding="utf-8", newline="\n")
-
-    repositories = renders / "repositories.svg"
-    if include_repositories and repositories.is_file():
-        update_repository_card(repositories, profile / repositories.name)
+    _update_overview(renders, profile, login, include_repositories)
 
     for name in BRANDS:
         rendered = renders / f"{name}.svg"

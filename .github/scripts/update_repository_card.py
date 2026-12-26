@@ -10,7 +10,7 @@ REPOSITORY_COUNTERS = {"Release", "Stargazer", "Forker", "Watcher"}
 COUNTERS = REPOSITORY_COUNTERS | {"Package", "Sponsor"}
 
 
-def update_card(rendered: Path, published: Path) -> None:
+def validated_card(rendered: Path) -> bytes | None:
     try:
         content = rendered.read_bytes()
         svg = ElementTree.fromstring(content)
@@ -37,6 +37,12 @@ def update_card(rendered: Path, published: Path) -> None:
     elif not any(counts[name] for name in REPOSITORY_COUNTERS):
         print("::warning::All repository detail counters are zero. Keeping the previous card.")
     else:
+        return content
+
+
+def update_card(rendered: Path, published: Path) -> None:
+    content = validated_card(rendered)
+    if content is not None:
         published.write_bytes(content)
 
 

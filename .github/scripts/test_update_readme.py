@@ -38,7 +38,7 @@ class ReadmeUpdateTest(unittest.TestCase):
         rendered = render_socials(env)
         self.assertTrue(
             rendered.startswith(
-                '  <tr></tr>\n  <tr>\n    <td valign="middle" align="left">\n      <a href='
+                '  <tr></tr>\n  <tr>\n    <td valign="middle" align="left">\n      <sub><sup><sub><div><a href='
             )
         )
         self.assertTrue(rendered.endswith("\n    </td>\n  </tr>"))
@@ -93,7 +93,8 @@ class ReadmeUpdateTest(unittest.TestCase):
         self.assertEqual(rendered.count("<br />"), 0)
         self.assertEqual(rendered.count("<a "), 7)
         self.assertNotIn('<img align="left"', rendered)
-        self.assertEqual(rendered.count('/row-height.svg'), 2)
+        self.assertEqual(rendered.count('/row-height.svg'), 1)
+        self.assertIn('/row-height.svg" width="0.298%"', rendered)
         spacer = ElementTree.parse(SOCIAL_ICONS / "row-height.svg").getroot()
         self.assertEqual((spacer.get("width"), spacer.get("height")), ("1", "28"))
         self.assertNotIn("&nbsp;", rendered)
@@ -113,10 +114,10 @@ class ReadmeUpdateTest(unittest.TestCase):
             '  <tr></tr>\n'
             '  <tr>\n'
             '    <td valign="middle" align="left">\n'
-            f'      <a href="https://www.youtube.com/@556jed">'
+            '      <sub><sup><sub><div><a href="https://www.youtube.com/@556jed">'
             f'<img align="absmiddle" src="{ICON_BASE_URL}/youtube.svg" width="8%" alt="YouTube" /></a>'
-            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" alt="" />'
-            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" width="0.29%" alt="" />\n'
+            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" width="0.298%" alt="" />'
+            '</div></sub></sup></sub>\n'
             '    </td>\n'
             '  </tr>',
         )
@@ -185,13 +186,22 @@ class ReadmeUpdateTest(unittest.TestCase):
         self.assertNotIn("{{SOCIALS}}", rendered)
         self.assertNotIn("{{RIGHT_ROWSPAN}}", rendered)
         self.assertIn('<td width="50%" valign="top" rowspan="3">', rendered)
-        self.assertIn('  <tr></tr>\n  <tr>\n    <td valign="middle" align="left">\n      <a href=', rendered)
+        self.assertIn('  <tr></tr>\n  <tr>\n    <td valign="middle" align="left">', rendered)
         self.assertNotIn("&nbsp;", rendered)
         self.assertNotIn("{{ANILIST_USER}}", rendered)
         self.assertEqual(rendered.count("<tr>"), 3)
         self.assertIn("portfolio.svg", rendered)
         self.assertLess(rendered.index("  <tr></tr>"), rendered.index("</table>"))
         self.assertLess(rendered.index('valign="middle"'), rendered.index("</table>"))
+
+    def test_short_headers_and_images_above_socials_do_not_use_the_text_baseline(self):
+        rendered = render_readme(TEMPLATE.read_text(encoding="utf-8"), {})
+        images = {
+            image.get("src").rsplit("/", 1)[-1]: image
+            for image in ElementTree.fromstring(rendered).iter("img")
+        }
+        for name in ("anilist.svg", "steam.svg", "streak.svg", "game.gif"):
+            self.assertEqual(images[name].get("align"), "top", name)
 
     def test_anilist_user_substitution_and_six_stacked_links(self):
         template = TEMPLATE.read_text(encoding="utf-8")
@@ -261,7 +271,7 @@ class ReadmeUpdateTest(unittest.TestCase):
             "https://music.youtube.com/channel/UC12345",
         )
 
-    def test_music_renders_four_clickable_slices_without_float_padding(self):
+    def test_music_stacks_four_clickable_slices_without_a_text_line_between_them(self):
         with tempfile.TemporaryDirectory() as tmp:
             pdir = Path(tmp)
             (pdir / "music.svg").write_text("<svg/>", encoding="utf-8")
@@ -282,7 +292,7 @@ class ReadmeUpdateTest(unittest.TestCase):
                 profile_dir=pdir,
             )
             self.assertNotIn('align="left"', rendered)
-            self.assertEqual(rendered.count('<img align="top" '), 4)
+            self.assertEqual(rendered.count('<img align="right" '), 4)
             self.assertEqual(rendered.count('width="100%"'), 4)
             self.assertEqual(rendered.count("<br />"), 0)
             self.assertIn(f'href="{BITCHORD_URL}"', rendered)

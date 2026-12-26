@@ -77,20 +77,17 @@ def render_socials(
         )
     if not links:
         return ""
-    # A 28px minimum keeps the text baseline from shifting small icons down.
-    # At 0.29% width the same 1:28 spacer scales to 32px in a 395px column,
-    # centering the 20px marks with the same inset as the profile header.
+    # GitHub strips inline styles. Its sub/sup rules give the inner block zero
+    # line height and their vertical offsets nearly cancel. This lets the row
+    # shrink below one text line on phones, with no fixed-height spacer.
+    # The 1:28 spacer scales to 40px at the cards' native width of 480px.
     spacer = f"{icon_base_url}/row-height.svg"
-    body = (
-        "".join(links)
-        + f'<img align="absmiddle" src="{spacer}" alt="" />'
-        + f'<img align="absmiddle" src="{spacer}" width="0.29%" alt="" />'
-    )
+    body = "".join(links) + f'<img align="absmiddle" src="{spacer}" width="0.298%" alt="" />'
     return (
         '  <tr></tr>\n'
         '  <tr>\n'
         '    <td valign="middle" align="left">\n'
-        f'      {body}\n'
+        f'      <sub><sup><sub><div>{body}</div></sub></sup></sub>\n'
         '    </td>\n'
         '  </tr>'
     )
@@ -163,10 +160,11 @@ def render_music(
 ) -> str:
     provider = (env.get("MUSIC_PROVIDER") or "youtube").strip().lower()
     header_url = html.escape(resolve_music_header_url(env), quote=True)
-    # Top alignment keeps the text baseline from adding space between images.
+    # Full-width floats stack without a minimum text line between tracks on
+    # narrow screens. Right alignment keeps GitHub's float padding on the left.
     lines = [
         f'      <a href="{header_url}">'
-        f'<img align="top" src="{profile_base_url}/music.svg" width="100%" />'
+        f'<img align="right" src="{profile_base_url}/music.svg" width="100%" />'
         "</a>"
     ]
     if profile_dir.is_dir():
@@ -178,7 +176,7 @@ def render_music(
             url = html.escape(read_track_url(track_file, provider), quote=True)
             lines.append(
                 f'      <a href="{url}">'
-                f'<img align="top" src="{profile_base_url}/{track_file.name}" width="100%" />'
+                f'<img align="right" src="{profile_base_url}/{track_file.name}" width="100%" />'
                 "</a>"
             )
     return "\n".join(lines)
@@ -235,7 +233,7 @@ def render_steam(
     steam_url = html.escape(resolve_steam_url(env), quote=True)
     lines = [
         f'      <a href="{steam_url}">\n'
-        f'        <img src="{profile_base_url}/steam.svg" width="100%" />\n'
+        f'        <img align="top" src="{profile_base_url}/steam.svg" width="100%" />\n'
         "      </a>"
     ]
     if profile_dir.is_dir():

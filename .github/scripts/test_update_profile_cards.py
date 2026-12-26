@@ -228,6 +228,23 @@ class ProfileCardTest(unittest.TestCase):
                 MUSIC.replace("Recently played", "Recently Played"),
             )
 
+    @patch("update_profile_cards._measure_card_heights")
+    def test_overview_sizes_only_fresh_valid_cards_and_keeps_unmeasured_height(self, measure):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory)
+            renders = profile / "renders"
+            renders.mkdir()
+            for name in ("gists", "languages"):
+                (renders / f"{name}.svg").write_text('<svg height="180"/>', encoding="utf-8")
+            (profile / "repositories.svg").write_bytes(b"previous")
+            (renders / "repositories.svg").write_bytes(b"<svg/>")
+            measure.return_value = {"languages.svg": 162}
+            update_cards(renders, profile)
+            self.assertEqual(set(measure.call_args.args[0]), {"gists.svg", "languages.svg"})
+            self.assertEqual((profile / "languages.svg").read_bytes(), b'<svg height="170"/>')
+            self.assertEqual((profile / "gists.svg").read_bytes(), b'<svg height="180"/>')
+            self.assertEqual((profile / "repositories.svg").read_bytes(), b"previous")
+
     def test_update_cards_can_skip_repositories(self):
         valid_repo = (
             '<svg xmlns="http://www.w3.org/2000/svg">'
@@ -381,9 +398,9 @@ class ProfileCardTest(unittest.TestCase):
             "anilist-reading.svg": media("A longer title " * 8),
         })
         characters = ElementTree.fromstring(result["anilist-characters.svg"])
-        self.assertEqual(characters.get("height"), "116")
-        self.assertIn("padding-bottom: 16px", characters.findtext("style"))
-        for name, expected in (("steam.svg", "76"), ("anilist.svg", "76"), ("music.svg", "60")):
+        self.assertEqual(characters.get("height"), "109")
+        self.assertIn("padding-bottom: 9px", characters.findtext("style"))
+        for name, expected in (("steam.svg", "83"), ("anilist.svg", "83"), ("music.svg", "60")):
             self.assertEqual(ElementTree.fromstring(result[name]).get("height"), expected)
         for name in ("anilist-favorite-anime.svg", "anilist-reading.svg"):
             svg = ElementTree.fromstring(result[name])
@@ -640,6 +657,8 @@ class ProfileCardTest(unittest.TestCase):
         self.assertIn('<section class="steam">', slices["steam-recently-played.svg"])
         self.assertIn("<!-- steam-appid: 731490 -->", slices["steam-recently-played.svg"])
         self.assertIn(".achievement img { height: 100%; width: auto;", slices["steam-recently-played.svg"])
+        self.assertIn(".steam .games { padding-bottom: 7px; }", slices["steam-recently-played.svg"])
+        self.assertNotIn(".steam .games { padding-bottom:", slices["steam-most-played.svg"])
 
         single_card = (
             '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240">'
@@ -661,10 +680,11 @@ class ProfileCardTest(unittest.TestCase):
             renders.mkdir()
             (profile / "steam-recently-played.svg").write_text("<svg/>", encoding="utf-8")
             (renders / "steam.svg").write_text(single_card, encoding="utf-8")
-            single_slices = {
-                "steam.svg": slices["steam.svg"],
-                "steam-most-played.svg": slices["steam-most-played.svg"],
-            }
+            single_slices = split_steam_card(
+                single_card, measure_heights=lambda _: expected_heights,
+                appid_resolver=lambda *_: ["1293830"],
+            )
+            self.assertIn(".steam .games { padding-bottom: 7px; }", single_slices["steam-most-played.svg"])
             with patch("update_profile_cards.split_steam_card", return_value=single_slices):
                 update_cards(renders, profile, steam_token="tok", steam_user_id="123")
             self.assertTrue((profile / "steam.svg").is_file())
