@@ -73,7 +73,7 @@ class ReadmeUpdateTest(unittest.TestCase):
         )
         positions = []
         for _, label, icon, width in SOCIALS:
-            marker = f'<img align="left" src="{ICON_BASE_URL}/{icon}" width="{width}" alt="{label}" />'
+            marker = f'<img align="absmiddle" src="{ICON_BASE_URL}/{icon}" width="{width}" alt="{label}" />'
             index = rendered.find(marker)
             self.assertNotEqual(index, -1, f"Missing marker for {label}")
             positions.append(index)
@@ -92,6 +92,10 @@ class ReadmeUpdateTest(unittest.TestCase):
         rendered = render_socials(env)
         self.assertEqual(rendered.count("<br />"), 0)
         self.assertEqual(rendered.count("<a "), 7)
+        self.assertNotIn('<img align="left"', rendered)
+        self.assertEqual(rendered.count('/row-height.svg'), 1)
+        spacer = ElementTree.parse(SOCIAL_ICONS / "row-height.svg").getroot()
+        self.assertEqual((spacer.get("width"), spacer.get("height")), ("1", "28"))
         self.assertNotIn("&nbsp;", rendered)
 
     def test_missing_empty_and_null_values_are_omitted(self):
@@ -110,7 +114,8 @@ class ReadmeUpdateTest(unittest.TestCase):
             '  <tr>\n'
             '    <td valign="middle" align="left">\n'
             f'      <a href="https://www.youtube.com/@556jed">'
-            f'<img align="left" src="{ICON_BASE_URL}/youtube.svg" width="8%" alt="YouTube" /></a>\n'
+            f'<img align="absmiddle" src="{ICON_BASE_URL}/youtube.svg" width="8%" alt="YouTube" /></a>'
+            f'<img align="absmiddle" src="{ICON_BASE_URL}/row-height.svg" alt="" />\n'
             '    </td>\n'
             '  </tr>',
         )
@@ -255,7 +260,7 @@ class ReadmeUpdateTest(unittest.TestCase):
             "https://music.youtube.com/channel/UC12345",
         )
 
-    def test_music_renders_four_floated_clickable_slices(self):
+    def test_music_renders_four_clickable_slices_without_float_padding(self):
         with tempfile.TemporaryDirectory() as tmp:
             pdir = Path(tmp)
             (pdir / "music.svg").write_text("<svg/>", encoding="utf-8")
@@ -275,13 +280,29 @@ class ReadmeUpdateTest(unittest.TestCase):
                 {"MUSIC_SHOW_BITCHORD": "1", "MUSIC_PROVIDER": "youtube"},
                 profile_dir=pdir,
             )
-            self.assertEqual(rendered.count('<img align="left" '), 4)
+            self.assertNotIn('align="left"', rendered)
+            self.assertEqual(rendered.count('<img align="middle" '), 4)
             self.assertEqual(rendered.count('width="100%"'), 4)
             self.assertEqual(rendered.count("<br />"), 0)
             self.assertIn(f'href="{BITCHORD_URL}"', rendered)
             self.assertIn('href="https://music.youtube.com/watch?v=a--b"', rendered)
             self.assertIn('href="https://music.youtube.com/watch?v=xyz"', rendered)
             self.assertIn('href="https://music.youtube.com/search?q=Fallback+Song+Singer"', rendered)
+
+    def test_only_web_links_request_a_new_tab(self):
+        rendered = render_readme(
+            TEMPLATE.read_text(encoding="utf-8"),
+            {"SOCIAL_WEBSITE": "https://example.com", "SOCIAL_EMAIL": "user@example.com"},
+        )
+        for link in ElementTree.fromstring(rendered).iter("a"):
+            url = link.get("href")
+            with self.subTest(url=url):
+                if url.startswith(("https://", "http://")):
+                    self.assertEqual(link.get("target"), "_blank")
+                    self.assertEqual(link.get("rel"), "noopener noreferrer")
+                else:
+                    self.assertIsNone(link.get("target"))
+                    self.assertIsNone(link.get("rel"))
 
     def test_dynamic_github_wakatime_steam_and_asset_links(self):
         template = TEMPLATE.read_text(encoding="utf-8")

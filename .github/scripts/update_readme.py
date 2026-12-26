@@ -68,14 +68,19 @@ def render_socials(
         if not url:
             continue
         escaped_url = html.escape(url, quote=True)
+        # GitHub preserves absmiddle (CSS vertical-align: middle). HTML "middle"
+        # aligns to the text baseline and "left" adds 20px of float padding.
         links.append(
             f'<a href="{escaped_url}">'
-            f'<img align="left" src="{icon_base_url}/{icon}" width="{width}" alt="{label}" />'
+            f'<img align="absmiddle" src="{icon_base_url}/{icon}" width="{width}" alt="{label}" />'
             f"</a>"
         )
     if not links:
         return ""
-    body = "".join(links)
+    # Keep a 28px line box as the percentage-sized icons shrink on mobile.
+    # Otherwise the text baseline shifts the row down by about 2px.
+    strut = f'<img align="absmiddle" src="{icon_base_url}/row-height.svg" alt="" />'
+    body = "".join(links) + strut
     return (
         '  <tr></tr>\n'
         '  <tr>\n'
@@ -155,7 +160,7 @@ def render_music(
     header_url = html.escape(resolve_music_header_url(env), quote=True)
     lines = [
         f'      <a href="{header_url}">'
-        f'<img align="left" src="{profile_base_url}/music.svg" width="100%" />'
+        f'<img align="middle" src="{profile_base_url}/music.svg" width="100%" />'
         "</a>"
     ]
     if profile_dir.is_dir():
@@ -167,7 +172,7 @@ def render_music(
             url = html.escape(read_track_url(track_file, provider), quote=True)
             lines.append(
                 f'      <a href="{url}">'
-                f'<img align="left" src="{profile_base_url}/{track_file.name}" width="100%" />'
+                f'<img align="middle" src="{profile_base_url}/{track_file.name}" width="100%" />'
                 "</a>"
             )
     return "\n".join(lines)
@@ -290,6 +295,14 @@ def render_readme(
             .replace("\n{{SOCIALS}}", "")
             .replace("{{SOCIALS}}", "")
         )
+    # GitHub strips target during Markdown sanitization. Other HTML viewers can
+    # honor it for web links, leaving anchors and app links in the current tab.
+    content = re.sub(
+        r'(<a href="https?://[^"]*")>',
+        r'\1 target="_blank" rel="noopener noreferrer">',
+        content,
+        flags=re.IGNORECASE,
+    )
     return content.rstrip("\n") + "\n"
 
 

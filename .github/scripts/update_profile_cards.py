@@ -327,83 +327,86 @@ def _find_chrome_binary() -> str | None:
     return None
 
 
-def _estimate_slice_height(filename: str, body: str) -> int:
-    if filename == "anilist.svg":
-        return 70
+# Keep the same line boxes on the Linux runner and in Windows/macOS image viewers.
+# Each card is an independent SVG, so an extra line cannot flow into the next card.
+SLICE_LINE_CSS = """h2.field { line-height: 22px; }
+div.field { display: block; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.field svg { float: left; margin-top: 1.5px; }
+.fill-width div.field { letter-spacing: -0.15px; }
+.row section { min-width: 0; }"""
+MEDIA_LINE_CSS = """.items-wrapper .media .name, .media .infos, .media .description { line-height: 16px; }
+.media .name, .media .description { overflow-wrap: anywhere; }"""
+# Five 16px lines plus the 2px gap below the title. Let the viewer's font
+# determine how much of that space is left for the description.
+ANILIST_MEDIA_CSS = """.anilist .media { height: 82px; }
+.anilist .media img { height: 100%; width: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.anilist .media .about { display: flex; flex-direction: column; }
+.anilist .media .name {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    flex: none; overflow: hidden; margin-bottom: 2px;
+}
+.anilist .media .infos { display: flex; flex: none; white-space: nowrap; overflow: hidden; }
+.anilist .summary { flex: 1; container-type: size; overflow: hidden; }
+@container (max-height: 16px) {
+    .anilist .media .description { -webkit-line-clamp: 1; }
+}"""
+STEAM_ACHIEVEMENT_CSS = """.steam .media .achievement { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.steam .media .achievement img { height: 100%; width: auto; aspect-ratio: 1; min-height: 32px; }
+.steam .media .achievement .name { gap: 6px; }"""
+MUSIC_LINE_CSS = """.track .name { height: auto; line-height: 18px; }
+.track .artist { line-height: 14px; }"""
+
+
+def _estimate_slice_height(filename: str) -> int:
+    if filename in ("anilist.svg", "steam.svg"):
+        return 76
     if filename == "anilist-characters.svg":
-        return 98
+        return 100
     if filename == "music.svg":
-        return 54
+        return 60
     if filename.startswith("music-track-"):
-        return 36
-    if filename == "steam.svg":
-        return 82
+        return 37
     if filename.startswith("steam-"):
-        return 160
-    name_match = re.search(r'<div class="name">([^<]+)</div>', body)
-    if name_match and len(name_match.group(1).strip()) > 46:
-        return 142
-    return 126
+        return 186
+    return 122
 
 
-def _extract_foreign_inner(svg_content: str) -> str:
-    match = re.search(r"<foreignObject\b[^>]*>(.*)</foreignObject>", svg_content, re.DOTALL)
-    return match.group(1) if match else ""
-
-
-def _measure_slice_heights(
-    slices: dict[str, str],
-    width: int = 480,
-    extra_css_by_name: dict[str, str] | None = None,
-) -> dict[str, int]:
+def _measure_slice_heights(slices: dict[str, str]) -> dict[str, int]:
     chrome = _find_chrome_binary()
     if not chrome:
-        return {name: _estimate_slice_height(name, body) for name, body in slices.items()}
+        return {name: _estimate_slice_height(name) for name in slices}
 
-    base_styles = ""
-    first_svg = next(iter(slices.values()))
-    style_blocks = STYLE_BLOCK.findall(first_svg)
-    if style_blocks:
-        base_styles = html.unescape("\n".join(style_blocks)).replace("svg{", ".slice{")
-
-    scoped_extras = []
-    if extra_css_by_name:
-        for name, css_text in extra_css_by_name.items():
-            if not css_text:
-                continue
-            for rule in re.findall(r"[^}]+\{[^}]+\}", css_text):
-                selectors, body_part = rule.split("{", 1)
-                prefixed = ", ".join(
-                    f'.slice[data-name="{name}"] {sel.strip()}'
-                    for sel in selectors.split(",")
-                    if sel.strip()
-                )
-                scoped_extras.append(f"{prefixed} {{{body_part}")
-
-    slice_divs = []
-    for name, svg_content in slices.items():
-        inner = _extract_foreign_inner(svg_content)
-        slice_divs.append(
-            f'<div class="slice" data-name="{escape(name)}" style="width:{width}px;display:flow-root;">'
-            f"{inner}</div>"
-        )
-
-    html_doc = (
-        "<!doctype html><html><head><meta charset=\"utf-8\" />"
-        "<style>body{margin:0;padding:0;}</style>"
-        f"{base_styles}"
-        f"<style>{' '.join(scoped_extras)}</style>"
-        "</head><body>"
-        + "".join(slice_divs)
-        + '<pre id="out"></pre>'
-        "<script>"
-        "const res={};"
-        "for(const el of document.querySelectorAll('.slice')){"
-        "  res[el.dataset.name]=Math.ceil(el.getBoundingClientRect().height)+2;"
-        "}"
-        "document.getElementById('out').textContent='SLICE_HEIGHTS='+JSON.stringify(res);"
-        "</script></body></html>"
-    )
+    # Parse the actual SVG, including its XHTML, with a separate style scope per
+    # image. Rewriting svg selectors for HTML also changes nested icon sizing.
+    payload = json.dumps(slices).replace("<", r"\u003c")
+    html_doc = """<!doctype html><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy"
+              content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-measure'">
+        <pre id="out"></pre>
+        <script nonce="measure">
+        const slices = """ + payload + """;
+        const heights = {};
+        const parser = new DOMParser();
+        for (const [name, source] of Object.entries(slices)) {
+            const svg = parser.parseFromString(source, 'image/svg+xml').documentElement;
+            const host = document.body.appendChild(document.createElement('div'));
+            host.attachShadow({mode: 'closed'}).appendChild(svg);
+            const frame = svg.querySelector('foreignObject');
+            const end = svg.querySelector('#metrics-end') || svg.querySelector('.items-wrapper');
+            if (frame && end) {
+                const height = () => end.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+                let measured = height();
+                // Leave room for differences in wrapping across system fonts.
+                if (svg.querySelector('.steam .media')) {
+                    svg.style.width = svg.getBoundingClientRect().width * 0.96 + 'px';
+                    measured = Math.max(measured, height());
+                }
+                heights[name] = Math.ceil(measured) + 2;
+            }
+            host.remove();
+        }
+        document.getElementById('out').textContent = 'SLICE_HEIGHTS=' + JSON.stringify(heights);
+        </script>"""
 
     try:
         with tempfile.TemporaryDirectory() as tmp:
@@ -431,17 +434,48 @@ def _measure_slice_heights(
             if match:
                 parsed = json.loads(match.group(1))
                 return {
-                    name: int(parsed.get(name) or _estimate_slice_height(name, body))
-                    for name, body in slices.items()
+                    name: int(parsed.get(name) or _estimate_slice_height(name))
+                    for name in slices
                 }
     except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
         pass
 
-    return {name: _estimate_slice_height(name, body) for name, body in slices.items()}
+    return {name: _estimate_slice_height(name) for name in slices}
 
 
 def _set_root_svg_height(svg_content: str, height: int) -> str:
     return ROOT_SVG_HEIGHT.sub(lambda m: f"{m[1]}{height}{m[3]}", svg_content, count=1)
+
+
+def _size_slices(slices: dict[str, str], measure_heights=None) -> dict[str, str]:
+    styled = {}
+    for filename, content in slices.items():
+        css = SLICE_LINE_CSS
+        if filename.startswith("anilist-") and '<div class="about">' in content:
+            css += "\n" + MEDIA_LINE_CSS + "\n" + ANILIST_MEDIA_CSS
+            # AniList descriptions may contain blank lines padded with spaces.
+            content = re.sub(r"[ \t]+(?=\r?\n)", "", content)
+            content = re.sub(
+                r'<div class="description">.*?</div>',
+                r'<div class="summary">\g<0></div>',
+                content,
+                flags=re.DOTALL,
+            )
+        elif filename.startswith("steam-"):
+            css += "\n" + MEDIA_LINE_CSS + "\n" + STEAM_ACHIEVEMENT_CSS
+        elif filename.startswith("music-track-"):
+            css += "\n" + MUSIC_LINE_CSS
+        elif filename == "music.svg":
+            css += "\n.items-wrapper { padding-bottom: 5px; }"
+        styled[filename] = content.replace("<foreignObject", f"<style>{css}</style>\n    <foreignObject", 1)
+
+    heights = (measure_heights or _measure_slice_heights)(styled)
+    result = {}
+    for filename, content in styled.items():
+        sized = _set_root_svg_height(content, int(heights[filename]))
+        ElementTree.fromstring(sized)
+        result[filename] = sized
+    return result
 
 
 def split_anilist_card(content: str, measure_heights=None) -> dict[str, str]:
@@ -475,21 +509,7 @@ def split_anilist_card(content: str, measure_heights=None) -> dict[str, str]:
             "</svg>\n"
         )
 
-    measurer = _measure_slice_heights if measure_heights is None else measure_heights
-    extra_css_by_name = {
-        name: SLICE_SPACING_CSS for name in slices if name != "anilist.svg"
-    }
-    heights = (
-        measurer(slices, extra_css_by_name=extra_css_by_name)
-        if measurer is _measure_slice_heights
-        else measurer(slices)
-    )
-    result: dict[str, str] = {}
-    for filename, svg_text in slices.items():
-        sized = _set_root_svg_height(svg_text, int(heights[filename]))
-        ElementTree.fromstring(sized)
-        result[filename] = sized
-    return result
+    return _size_slices(slices, measure_heights)
 
 
 def _strip_tags_and_unescape(raw: str) -> str:
@@ -756,12 +776,10 @@ def split_music_card(
     urls = resolver(track_pairs, provider, youtube_cookie)
 
     slices: dict[str, str] = {"music.svg": header_content}
-    extra_css_by_name: dict[str, str] = {}
     for idx, ((block, _title, _artist), url) in enumerate(zip(tracks, urls), start=1):
         filename = f"music-track-{idx}.svg"
         is_last = idx == len(tracks)
         slice_css = MUSIC_LAST_TRACK_CSS if is_last else MUSIC_SLICE_SPACING_CSS
-        extra_css_by_name[filename] = slice_css
         safe_url = url.replace("--", "%2D%2D")
         slices[filename] = (
             f"{svg_open}{defs_part}{styles_part}\n"
@@ -785,18 +803,7 @@ def split_music_card(
             "</svg>\n"
         )
 
-    measurer = _measure_slice_heights if measure_heights is None else measure_heights
-    heights = (
-        measurer(slices, extra_css_by_name=extra_css_by_name)
-        if measurer is _measure_slice_heights
-        else measurer(slices)
-    )
-    result: dict[str, str] = {}
-    for filename, svg_text in slices.items():
-        sized = _set_root_svg_height(svg_text, int(heights[filename]))
-        ElementTree.fromstring(sized)
-        result[filename] = sized
-    return result
+    return _size_slices(slices, measure_heights)
 
 
 def _norm_steam_name(text: str) -> str:
@@ -962,6 +969,53 @@ def _extract_steam_blocks(content: str) -> tuple[str, list[tuple[str, str, str]]
     return header_content, blocks
 
 
+def _fetch_steam_achievement_descriptions(appid: str) -> dict[str, str]:
+    """Steam Community includes descriptions the player API omits for hidden achievements."""
+    from http.client import HTTPException
+
+    url = f"https://steamcommunity.com/achievements/{appid}?l=english"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:
+            page = response.read().decode("utf-8")
+        script = re.search(r'<script\b[^>]*\bid="valve-ssr-data"[^>]*>(.*?)</script>', page, re.DOTALL)
+        if not script:
+            return {}
+        context = json.loads(script[1])["renderContext"]
+        for query in json.loads(context["queryData"])["queries"]:
+            if query["queryKey"] != ["achievements", int(appid), "schema_v2"]:
+                continue
+            return {
+                item["name"].strip(): item["description"].strip()
+                for group in query["state"]["data"]["groups"]
+                for item in group["achievements"]
+                if isinstance(item, dict) and isinstance(item.get("name"), str)
+                and isinstance(item.get("description"), str)
+                and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", item["description"])
+            }
+    except (OSError, HTTPException, ValueError, KeyError, TypeError):
+        pass  # A changed or unavailable page should not prevent publishing the card.
+    return {}
+
+
+def _fill_steam_achievement_descriptions(content: str, appid: str | None) -> str:
+    if not appid or not str(appid).isdigit():
+        return content
+    matches = list(re.finditer(
+        r'<div class="name">\s*<div>([^<]+)</div>\s*'
+        r'(?:<div class="unlocked">[^<]*</div>\s*)?</div>\s*'
+        r'<div class="description">(\s*)</div>',
+        content,
+    ))
+    if not matches:
+        return content
+    descriptions = _fetch_steam_achievement_descriptions(str(appid))
+    for match in reversed(matches):
+        description = descriptions.get(html.unescape(match[1]).strip())
+        if description:
+            content = content[:match.start(2)] + escape(description) + content[match.end(2):]
+    return content
+
+
 def split_steam_card(
     content: str,
     steam_token: str = "",
@@ -983,10 +1037,9 @@ def split_steam_card(
     appids = resolver(game_names, steam_token, steam_user_id)
 
     slices: dict[str, str] = {"steam.svg": header_content}
-    extra_css_by_name: dict[str, str] = {}
     for idx, ((filename, block, _game_name), appid) in enumerate(zip(blocks, appids), start=1):
         slice_css = STEAM_LAST_SLICE_CSS if idx == len(blocks) else STEAM_SLICE_SPACING_CSS
-        extra_css_by_name[filename] = slice_css
+        block = _fill_steam_achievement_descriptions(block, appid)
         appid_comment = (
             f"    <!-- steam-appid: {appid} -->\n"
             if appid and str(appid).isdigit()
@@ -1008,18 +1061,7 @@ def split_steam_card(
             "</svg>\n"
         )
 
-    measurer = _measure_slice_heights if measure_heights is None else measure_heights
-    heights = (
-        measurer(slices, extra_css_by_name=extra_css_by_name)
-        if measurer is _measure_slice_heights
-        else measurer(slices)
-    )
-    result: dict[str, str] = {}
-    for filename, svg_text in slices.items():
-        sized = _set_root_svg_height(svg_text, int(heights[filename]))
-        ElementTree.fromstring(sized)
-        result[filename] = sized
-    return result
+    return _size_slices(slices, measure_heights)
 
 
 def update_cards(

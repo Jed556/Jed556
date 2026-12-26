@@ -161,7 +161,27 @@ jobs:
         with:
           token: NOT_NEEDED
           filename: profile/wakatime.svg
-          extras_css: ${{ env.PROFILE_TITLE_CSS }}
+          extras_css: |
+            ${{ env.PROFILE_TITLE_CSS }}
+            .chart { min-width: 0; padding: 0 13px; }
+            .chart-bars.horizontal .entry {
+              color: inherit;
+              font-size: 13px;
+              line-height: 18px;
+              min-height: 21px;
+            }
+            .chart-bars.horizontal .entry .name {
+              flex: 1;
+              min-width: 45%;
+              text-align: left;
+            }
+            .chart-bars.horizontal .bar { margin: 0 4px; }
+            .chart-bars.horizontal .entry .value {
+              flex: none;
+              min-width: 2em;
+              font-size: inherit;
+              text-align: right;
+            }
           output_action: none
           plugins_errors_fatal: yes
 
@@ -227,7 +247,7 @@ jobs:
           config_timezone: Asia/Manila
           plugin_anilist: yes
           plugin_anilist_limit: 1
-          plugin_anilist_limit_characters: 11
+          plugin_anilist_limit_characters: 10
           plugin_anilist_medias: anime, manga
           plugin_anilist_sections: favorites, watching, reading, characters
           plugin_anilist_shuffle: yes
@@ -245,6 +265,11 @@ jobs:
               align-self: stretch;
               justify-content: space-between;
               margin: 0 -2px 0 6px;
+            }
+            .anilist .characters img {
+              width: 40px;
+              height: 60px;
+              object-fit: cover;
             }
 
       - name: Steam
@@ -278,9 +303,7 @@ jobs:
               display: none;
             }
             .steam .media .achievement img + div {
-              flex: 1;
               min-width: 0;
-              margin-right: 14px;
             }
 
       - name: Music

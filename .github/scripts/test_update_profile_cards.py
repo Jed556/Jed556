@@ -6,7 +6,10 @@ from unittest.mock import patch
 from update_profile_cards import (
     ICONS,
     _extract_ytm_items,
+    _find_chrome_binary,
+    _measure_slice_heights,
     _sapisid_hash,
+    _size_slices,
     brand_card,
     resolve_music_track_urls,
     resolve_steam_appids,
@@ -342,6 +345,49 @@ class ProfileCardTest(unittest.TestCase):
             self.assertIn('<span>Jed556</span>', result)
             self.assertIn('<span class="user-name">Jerrald Guiriba</span>', result)
 
+    @unittest.skipUnless(_find_chrome_binary(), "Chrome is required to measure SVG layout")
+    def test_measurement_preserves_each_slices_icon_styles(self):
+        def card(height):
+            return (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="10">'
+                f'<style>.field svg{{display:block;height:{height}px}}</style>'
+                '<foreignObject width="100%" height="100%">'
+                '<div xmlns="http://www.w3.org/1999/xhtml" class="items-wrapper">'
+                '<div class="field"><svg xmlns="http://www.w3.org/2000/svg" height="10"/></div>'
+                '</div><div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>'
+                '</foreignObject></svg>'
+            )
+
+        heights = _measure_slice_heights({"one.svg": card(16), "two.svg": card(32)})
+        self.assertEqual(heights, {"one.svg": 18, "two.svg": 34})
+
+    @patch("update_profile_cards._find_chrome_binary", return_value=None)
+    def test_sizing_without_chrome_keeps_headers_and_anilist_rows_consistent(self, _chrome):
+        from xml.etree import ElementTree
+
+        def card(body=""):
+            return f'<svg height="999"><foreignObject>{body}</foreignObject></svg>'
+
+        def media(title):
+            return card(
+                f'<div class="about"><div class="name">{title}</div>'
+                '<div class="description">First line  \n  \nMore &amp; more</div></div>'
+            )
+
+        result = _size_slices({
+            "steam.svg": card(), "anilist.svg": card(), "music.svg": card(),
+            "anilist-favorite-anime.svg": media("Short"),
+            "anilist-reading.svg": media("A longer title " * 8),
+        })
+        for name, expected in (("steam.svg", "76"), ("anilist.svg", "76"), ("music.svg", "60")):
+            self.assertEqual(ElementTree.fromstring(result[name]).get("height"), expected)
+        for name in ("anilist-favorite-anime.svg", "anilist-reading.svg"):
+            svg = ElementTree.fromstring(result[name])
+            self.assertEqual(svg.get("height"), "122")
+            self.assertIn("height: 82px", svg.findtext("style"))
+            self.assertIn("-webkit-line-clamp: 1", svg.findtext("style"))
+            self.assertEqual(svg.findtext('.//div[@class="summary"]/div'), "First line\n\nMore & more")
+
     def test_split_anilist_card_produces_valid_slices_for_all_sections(self):
         from xml.etree import ElementTree
 
@@ -568,6 +614,7 @@ class ProfileCardTest(unittest.TestCase):
         self.assertNotIn("Crash Bandicoot", slices["steam-most-played.svg"])
         self.assertIn('<section class="steam">', slices["steam-recently-played.svg"])
         self.assertIn("<!-- steam-appid: 731490 -->", slices["steam-recently-played.svg"])
+        self.assertIn(".achievement img { height: 100%; width: auto;", slices["steam-recently-played.svg"])
 
         single_card = (
             '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240">'
@@ -621,6 +668,69 @@ class ProfileCardTest(unittest.TestCase):
         )
         self.assertEqual(result, ["1293830", "731490", "999999"])
         self.assertEqual(store_calls, ["Unknown Game"])
+
+    @patch("update_profile_cards.urllib.request.urlopen")
+    def test_steam_fills_empty_achievement_descriptions_before_measuring(self, urlopen):
+        import json
+
+        achievements = [
+            {"name": "C3 | Accept No Substitutes", "description": "Shoot the Imposter", "hidden": True},
+            {"name": "A & B", "description": "Find <A> & <B>"},
+            {"name": "Existing", "description": "Ignored"},
+            {"name": "Invalid", "description": "Invalid\x00XML"},
+        ]
+        query = {
+            "queryKey": ["achievements", 731490, "schema_v2"],
+            "state": {"data": {"groups": [{"achievements": achievements}]}},
+        }
+        context = {"queryData": json.dumps({"queries": [query]})}
+        payload = json.dumps({"renderContext": context})
+        urlopen.return_value.__enter__.return_value.read.return_value = (
+            f'<script type="application/json" id="valve-ssr-data">{payload}</script>'.encode()
+        )
+
+        def achievement(name, description=""):
+            return (
+                f'<div class="achievement"><div class="name"><div>{name}</div>'
+                '<div class="unlocked">26 Dec 2026</div></div>'
+                f'<div class="description">{description}</div></div>'
+            )
+
+        card = (
+            '<svg width="480" height="395"><div class="games">'
+            f'{HEADING}<div class="about"><div class="name">Crash Bandicoot</div>'
+            + achievement("C3 | Accept No Substitutes")
+            + achievement("A &amp; B", " ")
+            + achievement("Existing", "Keep")
+            + achievement("Invalid")
+            + '</div></div></svg>'
+        )
+
+        def measure(slices):
+            recent = slices["steam-recently-played.svg"]
+            self.assertIn(achievement("C3 | Accept No Substitutes", "Shoot the Imposter"), recent)
+            self.assertIn(achievement("A &amp; B", "Find &lt;A&gt; &amp; &lt;B&gt;"), recent)
+            self.assertIn(achievement("Existing", "Keep"), recent)
+            self.assertIn(achievement("Invalid"), recent)
+            return {name: 150 for name in slices}
+
+        split_steam_card(card, measure_heights=measure, appid_resolver=lambda *_: ["731490"])
+        urlopen.assert_called_once_with("https://steamcommunity.com/achievements/731490?l=english", timeout=10)
+
+    @patch("update_profile_cards.urllib.request.urlopen")
+    def test_steam_description_lookup_is_optional(self, urlopen):
+        from update_profile_cards import _fill_steam_achievement_descriptions as fill
+
+        card = '<div class="name"><div>Example</div></div><div class="description"></div>'
+        complete = card.replace('description">', 'description">Keep')
+        self.assertEqual(fill(complete, "731490"), complete)
+        self.assertEqual(fill(card, None), card)
+        urlopen.assert_not_called()
+        for page in (b"", b'<script id="valve-ssr-data">bad</script>', b'<script id="valve-ssr-data">{}</script>'):
+            urlopen.return_value.__enter__.return_value.read.return_value = page
+            self.assertEqual(fill(card, "731490"), card)
+        urlopen.side_effect = TimeoutError
+        self.assertEqual(fill(card, "731490"), card)
 
 
 if __name__ == "__main__":

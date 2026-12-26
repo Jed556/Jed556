@@ -1,0 +1,8 @@
+# Dependencies, build outputs, and local caches
+node_modules/
+dist/
+__pycache__/
+debug.log
+
+# Portfolio lockfile left in the shared checkout
+/pnpm-lock.yaml
