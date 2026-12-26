@@ -57,8 +57,15 @@ def render_socials(env: Mapping[str, str], icon_base_url: str = ICON_BASE_URL) -
         )
     if not links:
         return ""
-    body = "&nbsp;&nbsp;\n        ".join(links)
-    return f'      <br />\n      <p align="left">\n        &nbsp;&nbsp;&nbsp;{body}\n      </p>'
+    body = "&nbsp;&nbsp;\n      ".join(links)
+    return (
+        '  <tr></tr>\n'
+        '  <tr>\n'
+        '    <td valign="bottom" align="left">\n'
+        f'      &nbsp;&nbsp;&nbsp;{body}\n'
+        '    </td>\n'
+        '  </tr>'
+    )
 
 
 def render_readme(
@@ -71,9 +78,13 @@ def render_readme(
 
     socials = render_socials(env, icon_base_url)
     if socials:
-        content = template.replace("{{SOCIALS}}", socials)
+        content = template.replace("{{RIGHT_ROWSPAN}}", ' rowspan="3"').replace("{{SOCIALS}}", socials)
     else:
-        content = template.replace("\n{{SOCIALS}}", "").replace("{{SOCIALS}}", "")
+        content = (
+            template.replace("{{RIGHT_ROWSPAN}}", "")
+            .replace("\n{{SOCIALS}}", "")
+            .replace("{{SOCIALS}}", "")
+        )
     return content.rstrip("\n") + "\n"
 
 

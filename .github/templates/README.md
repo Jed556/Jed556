@@ -27,9 +27,8 @@
       <a href="#">
         <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/game.gif" width="100%" />
       </a>
-{{SOCIALS}}
     </td>
-    <td width="50%" valign="top">
+    <td width="50%" valign="top"{{RIGHT_ROWSPAN}}>
       <a href="https://anilist.co/user/Jed556">
         <img src="https://github.com/Jed556/Jed556/blob/Jed/profile/anilist.svg" width="100%" />
       </a>
@@ -43,4 +42,5 @@
       </a>
     </td>
   </tr>
+{{SOCIALS}}
 </table>

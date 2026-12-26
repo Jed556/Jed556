@@ -52,7 +52,6 @@ jobs:
         .anilist .media .description, .steam .media .achievement .description { width: auto; }
     steps:
       - name: User
-        id: user
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'user')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
         uses: lowlighter/metrics@latest
         with:
@@ -91,7 +90,6 @@ jobs:
           config_timezone: Asia/Manila
 
       - name: Repositories
-        id: repositories
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'repositories')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
         uses: lowlighter/metrics@latest
         with:
@@ -149,7 +147,6 @@ jobs:
           plugin_languages_threshold: 0%
 
       - name: WakaTime
-        id: wakatime
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'wakatime')) && (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *') }}
         uses: lowlighter/metrics@latest
         with:
@@ -209,7 +206,6 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: AniList
-        id: anilist
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'anilist')) && (github.event_name != 'schedule' || github.event.schedule == '0 * * * *') }}
         uses: lowlighter/metrics@latest
         with:
@@ -243,7 +239,6 @@ jobs:
             }
 
       - name: Steam
-        id: steam
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'steam')) && (github.event_name != 'schedule' || github.event.schedule == '0 * * * *') }}
         uses: lowlighter/metrics@latest
         with:
@@ -280,7 +275,6 @@ jobs:
             }
 
       - name: Music
-        id: music
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'music')) && (github.event_name != 'schedule' || github.event.schedule == '*/10 * * * *') && (vars.MUSIC_PROVIDER == 'spotify' || vars.MUSIC_PROVIDER == 'youtube' || vars.MUSIC_PROVIDER == 'lastfm' || vars.MUSIC_PROVIDER == 'apple') }}
         uses: lowlighter/metrics@latest
         with:
@@ -315,12 +309,12 @@ jobs:
       - name: Check out the latest profile after rendering
         id: cards
         if: >-
-          !cancelled() && (steps.user.outcome == 'success' ||
-          steps.repositories.outcome == 'success' ||
-          steps.wakatime.outcome == 'success' || steps.anilist.outcome == 'success' ||
-          steps.steam.outcome == 'success' || steps.music.outcome == 'success' ||
-          ((github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'readme')) &&
-          (github.event_name != 'schedule' || github.event.schedule == '0 */4 * * *')))
+          !cancelled() && (github.event_name != 'workflow_dispatch' ||
+          inputs.run == 'all' || contains(inputs.run, 'user') ||
+          contains(inputs.run, 'repositories') || contains(inputs.run, 'wakatime') ||
+          contains(inputs.run, 'anilist') || contains(inputs.run, 'steam') ||
+          contains(inputs.run, 'music') || contains(inputs.run, 'readme')) &&
+          (github.event_name != 'schedule' || github.event.schedule != '0 3 * * *')
         uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}

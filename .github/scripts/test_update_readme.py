@@ -29,9 +29,13 @@ class ReadmeUpdateTest(unittest.TestCase):
             "SOCIAL_WHATSAPP": "https://wa.me/123",
         }
         rendered = render_socials(env)
-        self.assertTrue(rendered.startswith('      <br />\n      <p align="left">\n        &nbsp;&nbsp;&nbsp;'))
-        self.assertTrue(rendered.endswith("\n      </p>"))
-        self.assertNotIn("&nbsp;&nbsp;\n      </p>", rendered)
+        self.assertTrue(
+            rendered.startswith(
+                '  <tr></tr>\n  <tr>\n    <td valign="bottom" align="left">\n      &nbsp;&nbsp;&nbsp;'
+            )
+        )
+        self.assertTrue(rendered.endswith("\n    </td>\n  </tr>"))
+        self.assertNotIn("&nbsp;&nbsp;\n    </td>", rendered)
         self.assertEqual(SOCIALS[0][0], "SOCIAL_WEBSITE")
         self.assertNotIn("SOCIAL_GITHUB", [item[0] for item in SOCIALS])
         self.assertIn(
@@ -58,11 +62,13 @@ class ReadmeUpdateTest(unittest.TestCase):
         rendered = render_socials(env)
         self.assertEqual(
             rendered,
-            '      <br />\n'
-            '      <p align="left">\n'
-            f'        &nbsp;&nbsp;&nbsp;<a href="https://www.youtube.com/@556jed">'
+            '  <tr></tr>\n'
+            '  <tr>\n'
+            '    <td valign="bottom" align="left">\n'
+            f'      &nbsp;&nbsp;&nbsp;<a href="https://www.youtube.com/@556jed">'
             f'<img src="{ICON_BASE_URL}/youtube.svg" height="32" alt="YouTube" /></a>\n'
-            "      </p>",
+            '    </td>\n'
+            '  </tr>',
         )
 
     def test_email_normalization(self):
@@ -78,8 +84,31 @@ class ReadmeUpdateTest(unittest.TestCase):
         self.assertIsNone(normalize_link("SOCIAL_EMAIL", "null"))
 
     def test_all_empty_omits_socials_section_cleanly(self):
-        template = "<table>\n  <tr>\n    <td>\n      <a></a>\n{{SOCIALS}}\n    </td>\n  </tr>\n</table>\n"
-        expected = "<table>\n  <tr>\n    <td>\n      <a></a>\n    </td>\n  </tr>\n</table>\n"
+        template = (
+            "<table>\n"
+            "  <tr>\n"
+            "    <td>\n"
+            "      <a></a>\n"
+            "    </td>\n"
+            '    <td width="50%" valign="top"{{RIGHT_ROWSPAN}}>\n'
+            "      <a></a>\n"
+            "    </td>\n"
+            "  </tr>\n"
+            "{{SOCIALS}}\n"
+            "</table>\n"
+        )
+        expected = (
+            "<table>\n"
+            "  <tr>\n"
+            "    <td>\n"
+            "      <a></a>\n"
+            "    </td>\n"
+            '    <td width="50%" valign="top">\n'
+            "      <a></a>\n"
+            "    </td>\n"
+            "  </tr>\n"
+            "</table>\n"
+        )
         self.assertEqual(render_readme(template, {}), expected)
         self.assertEqual(render_readme(template, {"SOCIAL_X": "null"}), expected)
 
@@ -104,11 +133,13 @@ class ReadmeUpdateTest(unittest.TestCase):
         template = TEMPLATE.read_text(encoding="utf-8")
         rendered = render_readme(template, {"SOCIAL_WEBSITE": "https://jed556.example"})
         self.assertNotIn("{{SOCIALS}}", rendered)
-        self.assertNotIn("rowspan", rendered)
-        self.assertEqual(rendered.count("<tr>"), 1)
-        self.assertIn('<p align="left">', rendered)
+        self.assertNotIn("{{RIGHT_ROWSPAN}}", rendered)
+        self.assertIn('<td width="50%" valign="top" rowspan="3">', rendered)
+        self.assertIn('  <tr></tr>\n  <tr>\n    <td valign="bottom" align="left">\n      &nbsp;&nbsp;&nbsp;', rendered)
+        self.assertEqual(rendered.count("<tr>"), 3)
         self.assertIn("portfolio.svg", rendered)
-        self.assertLess(rendered.index('<p align="left">'), rendered.index("</table>"))
+        self.assertLess(rendered.index("  <tr></tr>"), rendered.index("</table>"))
+        self.assertLess(rendered.index('valign="bottom"'), rendered.index("</table>"))
 
 
 if __name__ == "__main__":
