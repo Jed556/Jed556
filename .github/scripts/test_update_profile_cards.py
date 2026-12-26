@@ -43,6 +43,26 @@ class ProfileCardTest(unittest.TestCase):
         self.assertIn(HEADING.replace("Recently played", "Recently Played") + extra, result)
         self.assertIn("From BitChord", result)
 
+    def test_music_trims_trailing_empty_height_idempotently(self):
+        tracks = '<div class="track"></div>' * 3
+        card = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="182">'
+            f'{HEADING}<div class="field">{ICON}From YouTube Music</div>'
+            f'<div class="tracklist">{tracks}</div></svg>'
+        )
+        for show_bitchord in ("1", ""):
+            with self.subTest(show_bitchord=show_bitchord):
+                result = brand_card(card, "music", show_bitchord)
+                self.assertIn('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="162">', result)
+                self.assertEqual(result.count('height="16"'), 2)
+                self.assertEqual(brand_card(result, "music", show_bitchord), result)
+
+        shorter = card.replace('height="182"', 'height="150"', 1)
+        self.assertIn(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="150">',
+            brand_card(shorter, "music", "1"),
+        )
+
     def test_only_service_heading_changes(self):
         for name, label, expected_label in (
             ("anilist", "Anilist", "AniList"),
@@ -188,6 +208,34 @@ class ProfileCardTest(unittest.TestCase):
             for card in ("steam", "wakatime", "anilist", "repositories"):
                 self.assertEqual((profile / f"{card}.svg").read_bytes(), b"previous")
             update_cards(renders, profile, "0")
+            self.assertEqual(
+                (profile / "music.svg").read_text(encoding="utf-8"),
+                MUSIC.replace("Recently played", "Recently Played"),
+            )
+
+    def test_update_cards_can_skip_repositories(self):
+        valid_repo = (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<h2 class="field">12 Repositories</h2>'
+            '<div class="field">1 Release</div>'
+            '<div class="field">2 Stargazers</div>'
+            '<div class="field">0 Forkers</div>'
+            '<div class="field">3 Watchers</div>'
+            '<div class="field">0 Packages</div>'
+            '<div class="field">0 Sponsors</div>'
+            '</svg>'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory)
+            renders = profile / "renders"
+            renders.mkdir()
+            (profile / "repositories.svg").write_bytes(b"previous")
+            (renders / "repositories.svg").write_text(valid_repo, encoding="utf-8")
+            (renders / "music.svg").write_text(MUSIC, encoding="utf-8")
+
+            update_cards(renders, profile, "0", include_repositories=False)
+
+            self.assertEqual((profile / "repositories.svg").read_bytes(), b"previous")
             self.assertEqual(
                 (profile / "music.svg").read_text(encoding="utf-8"),
                 MUSIC.replace("Recently played", "Recently Played"),

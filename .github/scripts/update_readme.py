@@ -52,7 +52,7 @@ def render_socials(env: Mapping[str, str], icon_base_url: str = ICON_BASE_URL) -
         escaped_url = html.escape(url, quote=True)
         links.append(
             f'<a href="{escaped_url}">'
-            f'<img src="{icon_base_url}/{icon}" height="32" alt="{label}" />'
+            f'<img src="{icon_base_url}/{icon}" height="25" alt="{label}" />'
             f"</a>"
         )
     if not links:

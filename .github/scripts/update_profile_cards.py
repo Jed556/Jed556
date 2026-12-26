@@ -67,6 +67,20 @@ WAKATIME_SUBHEADINGS = {
     "language activity": "Language Activity",
 }
 SUBHEADING = re.compile(r"<h3>(?P<space>\s*)(?P<label>[^<]+?)(?P<end>\s*)</h3>", re.DOTALL)
+ROOT_SVG_HEIGHT = re.compile(r'^(\s*<svg\b[^>]*\bheight=")(\d+)(")', re.DOTALL)
+MUSIC_TRACK = re.compile(r'<div class="track">')
+
+
+def trim_music_height(content: str) -> str:
+    track_count = len(MUSIC_TRACK.findall(content))
+    if not track_count:
+        return content
+    target_height = 54 + 36 * track_count
+    return ROOT_SVG_HEIGHT.sub(
+        lambda m: f"{m[1]}{min(int(m[2]), target_height)}{m[3]}",
+        content,
+        count=1,
+    )
 
 
 def rename_headings(content: str, name: str) -> str:
@@ -154,7 +168,7 @@ def anilist_icon(heading: str, content: str) -> str | None:
 
 def brand_card(content: str, name: str, show_bitchord: str = "") -> str:
     if name == "music" and show_bitchord.strip().lower() not in {"1", "true"}:
-        return rename_headings(content, name)
+        return trim_music_height(rename_headings(content, name))
 
     brand_tag = "div" if name == "music" else "h2"
     found_brand = False
@@ -187,10 +201,17 @@ def brand_card(content: str, name: str, show_bitchord: str = "") -> str:
         raise ValueError(f"Expected {name} field was not found")
     if name == "steam":
         content = STEAM_ACHIEVEMENT_ELLIPSIS.sub("", content)
-    return rename_headings(content, name)
+    result = rename_headings(content, name)
+    return trim_music_height(result) if name == "music" else result
 
 
-def update_cards(renders: Path, profile: Path, show_bitchord: str = "", login: str = "Jed556") -> None:
+def update_cards(
+    renders: Path,
+    profile: Path,
+    show_bitchord: str = "",
+    login: str = "Jed556",
+    include_repositories: bool = True,
+) -> None:
     # Scheduled and manual runs only render the requested subset of cards.
     user = renders / "user.svg"
     if user.is_file():
@@ -203,7 +224,7 @@ def update_cards(renders: Path, profile: Path, show_bitchord: str = "", login: s
             (profile / user.name).write_text(content, encoding="utf-8", newline="\n")
 
     repositories = renders / "repositories.svg"
-    if repositories.is_file():
+    if include_repositories and repositories.is_file():
         update_repository_card(repositories, profile / repositories.name)
 
     for name in BRANDS:
@@ -225,4 +246,5 @@ if __name__ == "__main__":
         Path("profile"),
         os.getenv("MUSIC_SHOW_BITCHORD", ""),
         os.getenv("GITHUB_REPOSITORY_OWNER") or "Jed556",
+        include_repositories="--skip-repositories" not in sys.argv[2:],
     )

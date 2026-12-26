@@ -306,7 +306,7 @@ jobs:
           plugin_music_top_type: tracks
           plugin_music_token: ${{ vars.MUSIC_PROVIDER == 'spotify' && format('{0},{1},{2}', secrets.SPOTIFY_CLIENT_ID, secrets.SPOTIFY_CLIENT_SECRET, secrets.SPOTIFY_REFRESH_TOKEN) || vars.MUSIC_PROVIDER == 'youtube' && secrets.YOUTUBE_MUSIC_TOKEN || vars.MUSIC_PROVIDER == 'lastfm' && secrets.LASTFM_TOKEN || vars.MUSIC_PROVIDER == 'apple' && secrets.APPLE_MUSIC_TOKEN || '' }}
 
-      - name: Check out the latest profile after rendering
+      - name: Check latest profile
         id: cards
         if: >-
           !cancelled() && (github.event_name != 'workflow_dispatch' ||
@@ -320,7 +320,17 @@ jobs:
           ref: ${{ github.ref_name }}
           path: profile-cards
 
-      - name: Validate repository metrics and apply profile icons
+      - name: Validate metrics
+        if: ${{ !cancelled() && steps.cards.outcome == 'success' }}
+        working-directory: profile-cards
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f /metrics_renders/profile/repositories.svg ]; then
+            python3 .github/scripts/update_repository_card.py /metrics_renders/profile/repositories.svg
+          fi
+
+      - name: Apply profile icons
         if: ${{ !cancelled() && steps.cards.outcome == 'success' }}
         working-directory: profile-cards
         env:
@@ -342,7 +352,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 .github/scripts/update_profile_cards.py /metrics_renders/profile
+          python3 .github/scripts/update_profile_cards.py /metrics_renders/profile --skip-repositories
           if [ "${UPDATE_README}" = "true" ]; then
             python3 .github/scripts/update_readme.py
           fi
@@ -359,13 +369,15 @@ jobs:
     needs: [Metrics]
     if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.run == 'all' || contains(inputs.run, 'new_game')) && (github.event_name != 'schedule' || github.event.schedule == '0 * * * *') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
-      - name: Sync latest branch state
+      - name: Sync latest branch
         shell: bash
         run: |
           set -euo pipefail
@@ -379,6 +391,28 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           output-path: 'profile/game.gif'
           strategy: 'random'
+          no-commit: 'true'
+
+      - name: Apply background transparency
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -c "import PIL" 2>/dev/null || python -m pip install pillow
+          python .github/scripts/make_game_transparent.py profile/game.gif
+
+      - name: Push Space Shooter
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add profile/game.gif
+          if git diff --cached --quiet -- profile/game.gif; then
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update space shooter game GIF"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
   Compact_History:
     needs: [Metrics, New_Game]

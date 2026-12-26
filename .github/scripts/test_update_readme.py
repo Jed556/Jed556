@@ -44,7 +44,7 @@ class ReadmeUpdateTest(unittest.TestCase):
         )
         positions = []
         for _, label, icon in SOCIALS:
-            marker = f'<img src="{ICON_BASE_URL}/{icon}" height="32" alt="{label}" />'
+            marker = f'<img src="{ICON_BASE_URL}/{icon}" height="25" alt="{label}" />'
             index = rendered.find(marker)
             self.assertNotEqual(index, -1, f"Missing marker for {label}")
             positions.append(index)
@@ -66,7 +66,7 @@ class ReadmeUpdateTest(unittest.TestCase):
             '  <tr>\n'
             '    <td valign="bottom" align="left">\n'
             f'      &nbsp;&nbsp;&nbsp;<a href="https://www.youtube.com/@556jed">'
-            f'<img src="{ICON_BASE_URL}/youtube.svg" height="32" alt="YouTube" /></a>\n'
+            f'<img src="{ICON_BASE_URL}/youtube.svg" height="25" alt="YouTube" /></a>\n'
             '    </td>\n'
             '  </tr>',
         )
@@ -124,7 +124,7 @@ class ReadmeUpdateTest(unittest.TestCase):
                 self.assertTrue(path.is_file(), f"Missing icon for {label}: {path}")
                 content = path.read_text(encoding="utf-8")
                 ElementTree.fromstring(content)
-                self.assertIn('height="32"', content)
+                self.assertIn('height="25"', content)
                 self.assertIn("#959da5", content.lower())
                 self.assertNotIn("#000", content.lower())
                 self.assertNotIn("#fff", content.lower())
