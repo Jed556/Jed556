@@ -34,6 +34,7 @@ class ReadmeUpdateTest(unittest.TestCase):
             "SOCIAL_TELEGRAM": "https://t.me/jed556",
             "SOCIAL_VIBER": "viber://chat?number=123",
             "SOCIAL_WHATSAPP": "https://wa.me/123",
+            "SOCIAL_KOFI": "https://ko-fi.com/example",
         }
         rendered = render_socials(env)
         self.assertTrue(
@@ -45,7 +46,7 @@ class ReadmeUpdateTest(unittest.TestCase):
         self.assertNotIn("&nbsp;", rendered)
         self.assertNotIn('height="', rendered)
         self.assertEqual(rendered.count("<br />"), 0)
-        self.assertEqual(rendered.count("<a "), 12)
+        self.assertEqual(rendered.count("<a "), 13)
         self.assertIn("</a><a ", rendered)
         self.assertNotIn("</a>\n", rendered.split("<a ", 1)[1].rsplit("</a>", 1)[0])
         self.assertEqual(
@@ -63,23 +64,26 @@ class ReadmeUpdateTest(unittest.TestCase):
                 "SOCIAL_WHATSAPP",
                 "SOCIAL_DISCORD",
                 "SOCIAL_EMAIL",
+                "SOCIAL_KOFI",
             ],
         )
         self.assertNotIn("SOCIAL_GITHUB", [item[0] for item in SOCIALS])
-        self.assertLessEqual(sum(int(item[3].rstrip("%")) for item in SOCIALS), 100)
+        row = ElementTree.fromstring(f"<table>{rendered}</table>")
+        widths = [float(img.get("width").rstrip("%")) for img in row.iter("img")]
+        self.assertLessEqual(sum(widths), 100)
+        self.assertAlmostEqual(widths[0] / widths[1], 10 / 8, places=3)
         self.assertIn(
             'href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=jguiriba11@gmail.com"',
             rendered,
         )
-        positions = []
-        for _, label, icon, width in SOCIALS:
-            marker = f'<img align="absmiddle" src="{ICON_BASE_URL}/{icon}" width="{width}" alt="{label}" />'
-            index = rendered.find(marker)
-            self.assertNotEqual(index, -1, f"Missing marker for {label}")
-            positions.append(index)
-        self.assertEqual(positions, sorted(positions))
+        for link, (key, label, icon, _) in zip(row.iter("a"), SOCIALS, strict=True):
+            self.assertEqual(link.get("href"), env[key])
+            image = link.find("img")
+            self.assertEqual(image.get("src"), f"{ICON_BASE_URL}/{icon}")
+            self.assertEqual(image.get("alt"), label)
+            self.assertEqual(image.get("align"), "absmiddle")
 
-    def test_seven_socials_stay_on_single_row(self):
+    def test_kofi_follows_email_without_resizing_the_profile_links(self):
         env = {
             "SOCIAL_WEBSITE": "https://jed556.example",
             "SOCIAL_LINKEDIN": "https://www.linkedin.com/in/jed556",
@@ -88,10 +92,14 @@ class ReadmeUpdateTest(unittest.TestCase):
             "SOCIAL_TIKTOK": "https://www.tiktok.com/@jed556",
             "SOCIAL_YOUTUBE": "https://www.youtube.com/@556jed",
             "SOCIAL_EMAIL": "https://mail.google.com/mail/?view=cm&fs=1&to=jguiriba11@gmail.com",
+            "SOCIAL_KOFI": "https://ko-fi.com/Jed556",
         }
         rendered = render_socials(env)
         self.assertEqual(rendered.count("<br />"), 0)
-        self.assertEqual(rendered.count("<a "), 7)
+        links = list(ElementTree.fromstring(f"<table>{rendered}</table>").iter("a"))
+        self.assertEqual([a.find("img").get("width") for a in links], ["10%"] + ["8%"] * 7)
+        self.assertEqual([a.find("img").get("alt") for a in links[-2:]], ["Email", "Ko-fi"])
+        self.assertEqual(links[-1].get("href"), env["SOCIAL_KOFI"])
         self.assertNotIn('<img align="left"', rendered)
         self.assertEqual(rendered.count('/row-height.svg'), 1)
         self.assertIn('/row-height.svg" width="0.298%"', rendered)
@@ -107,6 +115,7 @@ class ReadmeUpdateTest(unittest.TestCase):
             "SOCIAL_X": "none",
             "SOCIAL_INSTAGRAM": "None",
             "SOCIAL_YOUTUBE": "https://www.youtube.com/@556jed",
+            "SOCIAL_KOFI": "none",
         }
         rendered = render_socials(env)
         self.assertEqual(

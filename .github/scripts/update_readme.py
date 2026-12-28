@@ -40,6 +40,7 @@ SOCIALS = (
     ("SOCIAL_WHATSAPP", "WhatsApp", "whatsapp.svg", "8%"),
     ("SOCIAL_DISCORD", "Discord", "discord.svg", "8%"),
     ("SOCIAL_EMAIL", "Email", "gmail.svg", "8%"),
+    ("SOCIAL_KOFI", "Ko-fi", "kofi.svg", "8%"),
 )
 
 
@@ -62,21 +63,27 @@ def render_socials(
     env: Mapping[str, str],
     icon_base_url: str = ICON_BASE_URL,
 ) -> str:
-    links = []
+    enabled = []
     for env_var, label, icon, width in SOCIALS:
         url = normalize_link(env_var, env.get(env_var))
-        if not url:
-            continue
+        if url:
+            enabled.append((url, label, icon, int(width.rstrip("%"))))
+    if not enabled:
+        return ""
+
+    # Keep the usual icon sizes unless the row needs room for the spacer.
+    total = sum(width for _, _, _, width in enabled)
+    scale = min(1, 99 / total)
+    links = []
+    for url, label, icon, width in enabled:
         escaped_url = html.escape(url, quote=True)
         # GitHub preserves absmiddle (CSS vertical-align: middle). HTML "middle"
         # aligns to the text baseline and "left" adds 20px of float padding.
         links.append(
             f'<a href="{escaped_url}">'
-            f'<img align="absmiddle" src="{icon_base_url}/{icon}" width="{width}" alt="{label}" />'
+            f'<img align="absmiddle" src="{icon_base_url}/{icon}" width="{width * scale:.4g}%" alt="{label}" />'
             f"</a>"
         )
-    if not links:
-        return ""
     # GitHub strips inline styles. Its sub/sup rules give the inner block zero
     # line height and their vertical offsets nearly cancel. This lets the row
     # shrink below one text line on phones, with no fixed-height spacer.

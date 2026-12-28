@@ -392,6 +392,7 @@ jobs:
           SOCIAL_WHATSAPP: ${{ vars.SOCIAL_WHATSAPP }}
           SOCIAL_DISCORD: ${{ vars.SOCIAL_DISCORD }}
           SOCIAL_EMAIL: ${{ vars.SOCIAL_EMAIL }}
+          SOCIAL_KOFI: ${{ vars.SOCIAL_KOFI || (github.repository == 'Jed556/Jed556' && 'https://ko-fi.com/Jed556') || '' }}
         shell: bash
         run: |
           set -euo pipefail
