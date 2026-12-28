@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { useScrollState } from '../../../utils/useScrollState';
-import * as Icons from 'lucide-react';
 import contactData from '../../../data/contact.json';
+
+const contacts = contactData.filter(contact => contact.url);
+const minIconSize = 24;
 
 const Section5DOM: React.FC = () => {
   const isVisible = useScrollState(state => state.scrollValue > 3.8);
@@ -20,8 +22,12 @@ const Section5DOM: React.FC = () => {
   // Dynamically compute pixel values based on the smoothed window width, while keeping the CSS clamp constraints
   const fontSize1 = useTransform(smoothWidth, (w) => `clamp(1.2rem, ${w * 0.03}px, 4rem)`);
   const fontSize2 = useTransform(smoothWidth, (w) => `clamp(0.9rem, ${w * 0.02}px, 3rem)`);
-  const gapSize = useTransform(smoothWidth, (w) => `clamp(1.5rem, ${w * 0.025}px, 3rem)`);
-  const iconSize = useTransform(smoothWidth, (w) => `clamp(24px, ${w * 0.015}px, 40px)`);
+  const gapSize = useTransform(smoothWidth, (w) => {
+    // On narrow screens, share the space left after the icons across the gaps.
+    const available = `(90vw - ${contacts.length * minIconSize}px) / ${Math.max(1, contacts.length - 1)}`;
+    return `clamp(8px, ${available}, clamp(1.5rem, ${w * 0.025}px, 3rem))`;
+  });
+  const iconSize = useTransform(smoothWidth, (w) => `clamp(${minIconSize}px, ${w * 0.015}px, 40px)`);
 
   const text1 = "LET'S WORK TOGETHER".split('');
   const text2 = "CONTACT ME".split('');
@@ -121,8 +127,7 @@ const Section5DOM: React.FC = () => {
               gap: gapSize
             }}
           >
-            {contactData.map((contact, index) => {
-              if (!contact.url) return null;
+            {contacts.map((contact, index) => {
               return (
                 <a 
                   key={index}
