@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="41" class="">
+    <defs>
+        <style/>
+    </defs>
+    <style>@keyframes animation-gauge{0%{stroke-dasharray:0 329}}@keyframes animation-rainbow{0%,to{color:#7f00ff;fill:#7f00ff}14%{color:#a933ff;fill:#a933ff}29%{color:#007fff;fill:#007fff}43%{color:#00ff7f;fill:#00ff7f}57%{color:#ff0;fill:#ff0}71%{color:#ff7f00;fill:#ff7f00}86%{color:red;fill:red}}svg{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;font-size:14px;color:#777}h1,h2,h3{margin:8px 0 2px;padding:0;color:#0366d6}h1{font-size:20px;font-weight:700}h2,h3{font-weight:400}h1 svg,h2 svg,h3 svg{fill:currentColor}h2{font-size:16px}h3{font-size:14px}section&gt;.field{margin-left:5px;margin-right:5px}.field{display:flex;align-items:center;margin-bottom:2px;white-space:nowrap}.field svg{margin:0 8px;fill:#959da5;flex-shrink:0}.row{display:flex;flex-wrap:wrap}.row section{flex:1 1 0}#metrics-end,.fill-width{width:100%}.tracklist{display:flex;flex-direction:column;align-items:flex-start;margin-left:28px;margin-top:4px;width:100%}.track{display:flex;align-items:center;justify-content:center;margin-bottom:4px}.track img{margin:0 10px;border-radius:7px;flex-shrink:0}.track .artist,.track .name{width:387px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track .name{font-size:14px;line-height:14px;height:14px;font-weight:600}.track .artist{font-size:12px;color:#666}.track .infos{flex-grow:1}:root{--color-calendar-graph-day-bg:#ebedf0;--color-calendar-graph-day-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-bg:#9be9a8;--color-calendar-graph-day-L2-bg:#40c463;--color-calendar-graph-day-L3-bg:#30a14e;--color-calendar-graph-day-L4-bg:#216e39;--color-calendar-halloween-graph-day-L1-bg:#ffee4a;--color-calendar-halloween-graph-day-L2-bg:#ffc501;--color-calendar-halloween-graph-day-L3-bg:#fe9600;--color-calendar-halloween-graph-day-L4-bg:#03001c;--color-calendar-winter-graph-day-L1-bg:#0a3069;--color-calendar-winter-graph-day-L2-bg:#0969da;--color-calendar-winter-graph-day-L3-bg:#54aeff;--color-calendar-winter-graph-day-L4-bg:#b6e3ff;--color-calendar-graph-day-L4-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L3-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L2-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-border:rgba(27,31,35,0.06)}</style>
+    <style>h1, h2, h3 { color: #959da5; font-weight: 700; }
+.row section, .track .infos { min-width: 0; }
+.tracklist {
+ margin-left: 13px;
+ margin-right: 16px;
+ width: auto;
+ align-items: stretch;
+}
+.track img { margin-left: 0; }
+.track .name, .track .artist { width: auto; }</style>
+    <style>.tracklist { margin-top: 0; padding: 3.5px 0; } .track { margin-bottom: 0; }</style>
+    <!-- music-url: https://music.youtube.com/watch?v=iaiubf3fMis -->
+    <style>h2.field { line-height: 22px; }
+div.field { display: block; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.field svg { float: left; margin-top: 1.5px; }
+.fill-width div.field { letter-spacing: -0.15px; }
+.row section { min-width: 0; }
+.track .name { height: auto; line-height: 18px; }
+.track .artist { line-height: 14px; }</style>
+    <foreignObject x="0" y="0" width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">
+            <section>
+                <div class="row fill-width">
+                    <section>
+                        <div class="tracklist">
+                            <div class="track">
+                                <img src="data:image/jpg;base64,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" width="32" height="32" alt="" />
+                                <div class="infos">
+                                    <div class="name">Zero Room for Error</div>
+                                    <div class="artist">Sān-Z</div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>
+    </foreignObject>
+</svg>

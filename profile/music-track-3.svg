@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="43.5" class="">
+    <defs>
+        <style/>
+    </defs>
+    <style>@keyframes animation-gauge{0%{stroke-dasharray:0 329}}@keyframes animation-rainbow{0%,to{color:#7f00ff;fill:#7f00ff}14%{color:#a933ff;fill:#a933ff}29%{color:#007fff;fill:#007fff}43%{color:#00ff7f;fill:#00ff7f}57%{color:#ff0;fill:#ff0}71%{color:#ff7f00;fill:#ff7f00}86%{color:red;fill:red}}svg{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;font-size:14px;color:#777}h1,h2,h3{margin:8px 0 2px;padding:0;color:#0366d6}h1{font-size:20px;font-weight:700}h2,h3{font-weight:400}h1 svg,h2 svg,h3 svg{fill:currentColor}h2{font-size:16px}h3{font-size:14px}section&gt;.field{margin-left:5px;margin-right:5px}.field{display:flex;align-items:center;margin-bottom:2px;white-space:nowrap}.field svg{margin:0 8px;fill:#959da5;flex-shrink:0}.row{display:flex;flex-wrap:wrap}.row section{flex:1 1 0}#metrics-end,.fill-width{width:100%}.tracklist{display:flex;flex-direction:column;align-items:flex-start;margin-left:28px;margin-top:4px;width:100%}.track{display:flex;align-items:center;justify-content:center;margin-bottom:4px}.track img{margin:0 10px;border-radius:7px;flex-shrink:0}.track .artist,.track .name{width:387px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track .name{font-size:14px;line-height:14px;height:14px;font-weight:600}.track .artist{font-size:12px;color:#666}.track .infos{flex-grow:1}:root{--color-calendar-graph-day-bg:#ebedf0;--color-calendar-graph-day-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-bg:#9be9a8;--color-calendar-graph-day-L2-bg:#40c463;--color-calendar-graph-day-L3-bg:#30a14e;--color-calendar-graph-day-L4-bg:#216e39;--color-calendar-halloween-graph-day-L1-bg:#ffee4a;--color-calendar-halloween-graph-day-L2-bg:#ffc501;--color-calendar-halloween-graph-day-L3-bg:#fe9600;--color-calendar-halloween-graph-day-L4-bg:#03001c;--color-calendar-winter-graph-day-L1-bg:#0a3069;--color-calendar-winter-graph-day-L2-bg:#0969da;--color-calendar-winter-graph-day-L3-bg:#54aeff;--color-calendar-winter-graph-day-L4-bg:#b6e3ff;--color-calendar-graph-day-L4-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L3-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L2-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-border:rgba(27,31,35,0.06)}</style>
+    <style>h1, h2, h3 { color: #959da5; font-weight: 700; }
+.row section, .track .infos { min-width: 0; }
+.tracklist {
+ margin-left: 13px;
+ margin-right: 16px;
+ width: auto;
+ align-items: stretch;
+}
+.track img { margin-left: 0; }
+.track .name, .track .artist { width: auto; }</style>
+    <style>.tracklist { margin-top: 0; padding: 3.5px 0; } .track { margin-bottom: 0; }</style>
+    <!-- music-url: https://music.youtube.com/watch?v=RVFo1gt82yI -->
+    <style>h2.field { line-height: 22px; }
+div.field { display: block; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.field svg { float: left; margin-top: 1.5px; }
+.fill-width div.field { letter-spacing: -0.15px; }
+.row section { min-width: 0; }
+.track .name { height: auto; line-height: 18px; }
+.track .artist { line-height: 14px; }</style>
+    <foreignObject x="0" y="0" width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">
+            <section>
+                <div class="row fill-width">
+                    <section>
+                        <div class="tracklist">
+                            <div class="track">
+                                <img src="data:image/jpg;base64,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" width="32" height="32" alt="" />
+                                <div class="infos">
+                                    <div class="name">Color Your Night</div>
+                                    <div class="artist">Chewie Melodies</div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>
+    </foreignObject>
+</svg>

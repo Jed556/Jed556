@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="122" class="">
+    <defs>
+        <style/>
+    </defs>
+    <style>@keyframes animation-gauge{0%{stroke-dasharray:0 329}}@keyframes animation-rainbow{0%,to{color:#7f00ff;fill:#7f00ff}14%{color:#a933ff;fill:#a933ff}29%{color:#007fff;fill:#007fff}43%{color:#00ff7f;fill:#00ff7f}57%{color:#ff0;fill:#ff0}71%{color:#ff7f00;fill:#ff7f00}86%{color:red;fill:red}}svg{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;font-size:14px;color:#777}h1,h2,h3{margin:8px 0 2px;padding:0;color:#0366d6}h1{font-size:20px;font-weight:700}h2,h3{font-weight:400}h1 svg,h2 svg,h3 svg{fill:currentColor}h2{font-size:16px}h3{font-size:14px}section&gt;.field{margin-left:5px;margin-right:5px}.field{display:flex;align-items:center;margin-bottom:2px;white-space:nowrap}.field svg{margin:0 8px;fill:#959da5;flex-shrink:0}.row{display:flex;flex-wrap:wrap}.row section{flex:1 1 0}#metrics-end,.fill-width{width:100%}.margin-bottom{margin-bottom:16px}.people{padding:0 10px}.anilist{display:flex;flex-direction:column;align-items:flex-start;margin-left:28px;margin-top:4px}.anilist .media{display:flex;margin-bottom:4px;width:450px}.anilist .media img{margin:0 10px;border-radius:7px}.anilist .media .about{flex-grow:1}.anilist .media .name{display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:14px;color:#58a6ff}.anilist .media .infos{font-size:12px;color:#666}.anilist .media .infos&gt;div,.steam .media .infos&gt;div{display:inline-flex;align-items:center;margin-right:16px}.anilist .media .infos svg,.steam .media .infos svg{fill:currentColor;height:12px;width:12px;margin:0 4px 0 0}.anilist .media .description{overflow:hidden;text-overflow:ellipsis;display:block;width:380px;max-height:38px;font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.anilist .characters{display:flex;flex-wrap:wrap}.anilist .characters img{margin:2px;border-radius:7px}.steam .games{margin-left:28px}.steam .media{display:flex;margin-bottom:4px;width:450px}.steam .media img{margin:0 10px;border-radius:7px}.steam .media&gt;img{height:32px;width:32px}.steam .media .about{flex-grow:1}.steam .media .name{display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:14px;color:#58a6ff}.steam .media .infos{font-size:12px;color:#666;align-items:center}.steam .media .achievement img{height:22px;width:22px;margin-right:6px}.steam .media .achievement .name,.steam .media .infos{display:flex;justify-content:space-between}.steam .media .achievement .name&gt;div:first-child{max-width:280px}.steam .media .achievement .description{overflow:hidden;text-overflow:ellipsis;display:block;width:344px;max-height:38px;font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.achievement{display:flex;margin:4px 0}:root{--color-calendar-graph-day-bg:#ebedf0;--color-calendar-graph-day-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-bg:#9be9a8;--color-calendar-graph-day-L2-bg:#40c463;--color-calendar-graph-day-L3-bg:#30a14e;--color-calendar-graph-day-L4-bg:#216e39;--color-calendar-halloween-graph-day-L1-bg:#ffee4a;--color-calendar-halloween-graph-day-L2-bg:#ffc501;--color-calendar-halloween-graph-day-L3-bg:#fe9600;--color-calendar-halloween-graph-day-L4-bg:#03001c;--color-calendar-winter-graph-day-L1-bg:#0a3069;--color-calendar-winter-graph-day-L2-bg:#0969da;--color-calendar-winter-graph-day-L3-bg:#54aeff;--color-calendar-winter-graph-day-L4-bg:#b6e3ff;--color-calendar-graph-day-L4-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L3-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L2-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-border:rgba(27,31,35,0.06)}</style>
+    <style>h1, h2, h3 { color: #959da5; font-weight: 700; }
+.items-wrapper .media .name { color: #959da5; font-weight: 400; }
+.steam .games, div.anilist { margin-left: 5px; margin-right: 16px; }
+.games h2, .anilist h2 { margin-bottom: 8px; }
+.items-wrapper .medias, .items-wrapper .media { width: 100%; }
+.items-wrapper .media img { margin-left: 8px; flex-shrink: 0; }
+.items-wrapper .media .about { min-width: 0; }
+.anilist .media .description, .steam .media .achievement .description { width: auto; }
+.anilist .media .name {
+ line-height: 16px;
+ margin-bottom: 2px;
+}
+.anilist .characters {
+ align-self: stretch;
+ justify-content: space-between;
+ margin: 0 -2px 0 6px;
+}
+.anilist .characters img {
+ width: 40px;
+ height: 60px;
+ object-fit: cover;
+}</style>
+    <style>div.anilist { margin-top: 0; } .anilist h2 { margin-top: 4px; }</style>
+    <style>h2.field { line-height: 22px; }
+div.field { display: block; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.field svg { float: left; margin-top: 1.5px; }
+.fill-width div.field { letter-spacing: -0.15px; }
+.row section { min-width: 0; }
+.items-wrapper .media .name, .media .infos, .media .description { line-height: 16px; }
+.media .name, .media .description { overflow-wrap: anywhere; }
+.anilist .media { height: 82px; }
+.anilist .media img { height: 100%; width: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.anilist .media .about { display: flex; flex-direction: column; }
+.anilist .media .name {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    flex: none; overflow: hidden; margin-bottom: 2px;
+}
+.anilist .media .infos { display: flex; flex: none; white-space: nowrap; overflow: hidden; }
+.anilist .summary { flex: 1; container-type: size; overflow: hidden; }
+@container (max-height: 16px) {
+    .anilist .media .description { -webkit-line-clamp: 1; }
+}</style>
+    <foreignObject x="0" y="0" width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" class="items-wrapper">
+            <section>
+                <div class="row fill-width">
+                    <section>
+                        <div class="anilist">
+                            <h2 class="field">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                    <path fill-rule="evenodd" d="M1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0zM8 0a8 8 0 100 16A8 8 0 008 0zM6.379 5.227A.25.25 0 006 5.442v5.117a.25.25 0 00.379.214l4.264-2.559a.25.25 0 000-.428L6.379 5.227z"/>
+                                </svg>
+                                Currently Watching
+                            </h2>
+                            <div class="medias largeable-flex-wrap">
+                                <div class="media largeable-width-half">
+                                    <img src="data:image/jpg;base64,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" width="48" height="72" alt="" />
+                                    <div class="about">
+                                        <div class="name">Dr. STONE: STONE WARS</div>
+                                        <div class="infos">
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M16 3.75a.75.75 0 00-1.136-.643L11 5.425V4.75A1.75 1.75 0 009.25 3h-7.5A1.75 1.75 0 000 4.75v6.5C0 12.216.784 13 1.75 13h7.5A1.75 1.75 0 0011 11.25v-.675l3.864 2.318A.75.75 0 0016 12.25v-8.5zm-5 5.075l3.5 2.1v-5.85l-3.5 2.1v1.65zM9.5 6.75v-2a.25.25 0 00-.25-.25h-7.5a.25.25 0 00-.25.25v6.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-4.5z"/>
+                                                </svg>
+                                                Anime
+                                            </div>
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M4.75 0a.75.75 0 01.75.75V2h5V.75a.75.75 0 011.5 0V2h1.25c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0113.25 16H2.75A1.75 1.75 0 011 14.25V3.75C1 2.784 1.784 2 2.75 2H4V.75A.75.75 0 014.75 0zm0 3.5h8.5a.25.25 0 01.25.25V6h-11V3.75a.25.25 0 01.25-.25h2zm-2.25 4v6.75c0 .138.112.25.25.25h10.5a.25.25 0 00.25-.25V7.5h-11z"/>
+                                                </svg>
+                                                2021
+                                            </div>
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M8.834.066C7.494-.087 6.5 1.048 6.5 2.25v.5c0 1.329-.647 2.124-1.318 2.614-.328.24-.66.403-.918.508A1.75 1.75 0 002.75 5h-1A1.75 1.75 0 000 6.75v7.5C0 15.216.784 16 1.75 16h1a1.75 1.75 0 001.662-1.201c.525.075 1.067.229 1.725.415.152.043.31.088.475.133 1.154.32 2.54.653 4.388.653 1.706 0 2.97-.153 3.722-1.14.353-.463.537-1.042.668-1.672.118-.56.208-1.243.313-2.033l.04-.306c.25-1.869.265-3.318-.188-4.316a2.418 2.418 0 00-1.137-1.2C13.924 5.085 13.353 5 12.75 5h-1.422l.015-.113c.07-.518.157-1.17.157-1.637 0-.922-.151-1.719-.656-2.3-.51-.589-1.247-.797-2.01-.884zM4.5 13.3c.705.088 1.39.284 2.072.478l.441.125c1.096.305 2.334.598 3.987.598 1.794 0 2.28-.223 2.528-.549.147-.193.276-.505.394-1.07.105-.502.188-1.124.295-1.93l.04-.3c.25-1.882.189-2.933-.068-3.497a.922.922 0 00-.442-.48c-.208-.104-.52-.174-.997-.174H11c-.686 0-1.295-.577-1.206-1.336.023-.192.05-.39.076-.586.065-.488.13-.97.13-1.328 0-.809-.144-1.15-.288-1.316-.137-.158-.402-.304-1.048-.378C8.357 1.521 8 1.793 8 2.25v.5c0 1.922-.978 3.128-1.933 3.825a5.861 5.861 0 01-1.567.81V13.3zM2.75 6.5a.25.25 0 01.25.25v7.5a.25.25 0 01-.25.25h-1a.25.25 0 01-.25-.25v-7.5a.25.25 0 01.25-.25h1z"/>
+                                                </svg>
+                                                81%
+                                            </div>
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0zM8 0a8 8 0 100 16A8 8 0 008 0zM6.379 5.227A.25.25 0 006 5.442v5.117a.25.25 0 00.379.214l4.264-2.559a.25.25 0 000-.428L6.379 5.227z"/>
+                                                </svg>
+                                                Episode 5/11
+                                            </div>
+                                        </div>
+                                        <div class="infos">
+                                            <div>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+                                                    <path fill-rule="evenodd" d="M2.5 7.775V2.75a.25.25 0 01.25-.25h5.025a.25.25 0 01.177.073l6.25 6.25a.25.25 0 010 .354l-5.025 5.025a.25.25 0 01-.354 0l-6.25-6.25a.25.25 0 01-.073-.177zm-1.5 0V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 010 2.474l-5.026 5.026a1.75 1.75 0 01-2.474 0l-6.25-6.25A1.75 1.75 0 011 7.775zM6 5a1 1 0 100 2 1 1 0 000-2z"/>
+                                                </svg>
+                                                Action, Adventure, Comedy, Sci-Fi
+                                            </div>
+                                        </div>
+                                        <div class="summary"><div class="description">Armed with the power of science and a genius intellect, Senkuu is determined to save humanity. However, Tsukasa’s empire goes on the offensive to halt the progress of science. Bolder choices are made as these two start a war that rocks the Stone World.
+(Source: Crunchyroll)</div></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+        <div xmlns="http://www.w3.org/1999/xhtml" id="metrics-end"></div>
+    </foreignObject>
+</svg>
